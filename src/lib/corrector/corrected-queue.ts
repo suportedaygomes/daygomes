@@ -3,6 +3,7 @@ import { submissionMemberProfileEmbed } from "@/lib/corrector/submission-select"
 import { unwrapSingle } from "@/lib/corrector/submission-row-utils";
 import { activityKindShortLabel, cargoDisplayName } from "@/lib/editais/activity-kind";
 import type { ActivityKind } from "@/lib/editais/activity-kind";
+import { parseGradeScaleMax, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type CorrectedSubmissionListRow = {
@@ -17,6 +18,7 @@ export type CorrectedSubmissionListRow = {
   phaseTitle: string;
   phaseNumber: number | null;
   grade: number | null;
+  gradeScaleMax: EditalGradeScaleMax;
   correctedAt: string;
   correctorId: string;
   correctorName: string;
@@ -33,7 +35,7 @@ export async function listCorrectedSubmissionsForStaff(
   let correctionsQuery = admin
     .from("phase_corrections")
     .select(
-      `submission_id, grade, corrector_id, updated_at, allow_resubmit, profiles!phase_corrections_corrector_id_fkey(full_name), phase_submissions!inner(id, member_id, status, submitted_at, ${submissionMemberProfileEmbed}, edital_phases(title, phase_number, activity_kind, edital_cargos(id, name, edital_id, editais(title))), member_edital_enrollments!phase_submissions_enrollment_id_fkey(edital_id))`,
+      `submission_id, grade, corrector_id, updated_at, allow_resubmit, profiles!phase_corrections_corrector_id_fkey(full_name), phase_submissions!inner(id, member_id, status, submitted_at, ${submissionMemberProfileEmbed}, edital_phases(title, phase_number, activity_kind, edital_cargos(id, name, edital_id, editais(title, grade_scale_max))), member_edital_enrollments!phase_submissions_enrollment_id_fkey(edital_id))`,
     )
     .eq("phase_submissions.status", "corrigido")
     .order("updated_at", { ascending: false })
@@ -82,6 +84,7 @@ export async function listCorrectedSubmissionsForStaff(
       phaseTitle: phase?.title ?? "Tema",
       phaseNumber: phase?.phase_number ?? null,
       grade: Number.isFinite(grade) ? grade : null,
+      gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
       correctedAt: row.updated_at,
       correctorId: row.corrector_id,
       correctorName: corrector?.full_name ?? "Corretor",

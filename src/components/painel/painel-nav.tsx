@@ -25,6 +25,7 @@ export function navItemsForRole(role: UserRole): NavItem[] {
       ...base,
       { href: "/painel/correcoes", label: "Correções" },
       { href: "/painel/correcoes/corrigidas", label: "Corrigidas" },
+      { href: "/painel/prazos-perdidos", label: "Prazos perdidos" },
       { href: "/painel/membros", label: "Membros" },
       { href: "/painel/suporte/atendimento", label: "Suporte" },
     ];

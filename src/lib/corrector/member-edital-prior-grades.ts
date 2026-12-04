@@ -3,6 +3,7 @@ import "server-only";
 import { unwrapSingle } from "@/lib/corrector/submission-row-utils";
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { activityKindShortLabel, cargoDisplayName } from "@/lib/editais/activity-kind";
+import { parseGradeScaleMax, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -17,6 +18,7 @@ export type MemberEditalPriorGrade = {
 
 export type MemberEditalPriorGrades = {
   editalTitle: string;
+  gradeScaleMax: EditalGradeScaleMax;
   grades: MemberEditalPriorGrade[];
 };
 
@@ -29,7 +31,7 @@ export async function loadMemberEditalPriorGrades(
 
   const { data: edital } = await admin
     .from("editais")
-    .select("title")
+    .select("title, grade_scale_max")
     .eq("id", editalId)
     .maybeSingle();
 
@@ -42,7 +44,11 @@ export async function loadMemberEditalPriorGrades(
   const enrollmentIds = (enrollmentRows ?? []).map((row) => row.id);
   if (!enrollmentIds.length) {
     return edital?.title
-      ? { editalTitle: edital.title, grades: [] }
+      ? {
+          editalTitle: edital.title,
+          gradeScaleMax: parseGradeScaleMax(edital.grade_scale_max),
+          grades: [],
+        }
       : null;
   }
 
@@ -104,6 +110,7 @@ export async function loadMemberEditalPriorGrades(
 
   return {
     editalTitle: edital?.title?.trim() || "Edital",
+    gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
     grades,
   };
 }

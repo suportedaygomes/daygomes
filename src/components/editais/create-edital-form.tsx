@@ -277,10 +277,11 @@ export function CreateEditalForm() {
 
       <section className="panel-card flex flex-col gap-4">
         <div>
-          <h3 className="panel-title">Quesitos avaliativos (opcional)</h3>
+          <h3 className="panel-title">Notas e quesitos (opcional)</h3>
           <p className="mt-1 text-sm text-muted">
-            Se configurar aqui, o corretor preenche as notas por quesito e a nota final (0 a 1000) é
-            calculada pela fórmula. Você pode ajustar depois na página do edital.
+            Escolha a escala da nota final (0 a 10, 0 a 100 ou 0 a 1000). Se configurar quesitos, o
+            corretor preenche cada critério e a nota final é calculada pela fórmula. Você pode ajustar
+            depois na página do edital.
           </p>
         </div>
         <EvaluationRubricEditor value={evaluationRubric} onChange={setEvaluationRubric} />

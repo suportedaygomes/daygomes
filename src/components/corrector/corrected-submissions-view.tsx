@@ -230,7 +230,10 @@ export function CorrectedSubmissionsView({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-semibold">{submission.memberName}</p>
                 <span className="badge-grade">
-                  Nota {submission.grade ?? "—"}
+                  Nota{" "}
+                  {submission.grade != null
+                    ? `${submission.grade.toLocaleString("pt-BR")} de ${submission.gradeScaleMax.toLocaleString("pt-BR")}`
+                    : "—"}
                 </span>
                 {submission.allowResubmit ? (
                   <span className="badge-sky">Reenvio liberado</span>

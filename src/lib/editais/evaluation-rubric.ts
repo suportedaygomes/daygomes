@@ -1,3 +1,10 @@
+import {
+  gradeScaleFinalLabel,
+  gradeScaleRangeLabel,
+  parseGradeScaleMax,
+  type EditalGradeScaleMax,
+} from "@/lib/editais/grade-scale";
+
 export type RubricCriterion = {
   label: string;
   points: number;
@@ -17,17 +24,32 @@ export type EditalEvaluationRubric = {
   formula: string;
   minApprovalScore: number | null;
   approvalNote: string;
+  /** Nota final máxima do edital (10, 100 ou 1000). */
+  finalGradeMax: EditalGradeScaleMax;
 };
 
 export type RubricScores = Record<string, number>;
 
-export function emptyEvaluationRubric(): EditalEvaluationRubric {
+export function emptyEvaluationRubric(
+  finalGradeMax: EditalGradeScaleMax = 1000,
+): EditalEvaluationRubric {
   return {
     quesitos: [],
     formula: "",
     minApprovalScore: null,
     approvalNote: "",
+    finalGradeMax: parseGradeScaleMax(finalGradeMax),
   };
+}
+
+export function resolveRubricFinalGradeMax(
+  rubric: EditalEvaluationRubric | null | undefined,
+  fallbackColumn?: unknown,
+): EditalGradeScaleMax {
+  if (rubric?.finalGradeMax != null) {
+    return parseGradeScaleMax(rubric.finalGradeMax);
+  }
+  return parseGradeScaleMax(fallbackColumn);
 }
 
 export function parseEvaluationRubric(value: unknown): EditalEvaluationRubric | null {
@@ -78,11 +100,16 @@ export function parseEvaluationRubric(value: unknown): EditalEvaluationRubric | 
   const approvalNote =
     typeof row.approvalNote === "string" ? row.approvalNote.trim() : "";
 
+  const finalGradeMax = parseGradeScaleMax(
+    (row as { finalGradeMax?: unknown }).finalGradeMax,
+  );
+
   return {
     quesitos,
     formula,
     minApprovalScore: Number.isFinite(minApprovalScore) ? minApprovalScore : null,
     approvalNote,
+    finalGradeMax,
   };
 }
 
@@ -278,9 +305,12 @@ export function computeFinalGrade(
   rubric: EditalEvaluationRubric,
   scores: RubricScores,
 ): number {
+  const max = parseGradeScaleMax(rubric.finalGradeMax);
   const raw = evaluateRubricFormula(rubric.formula, scores);
-  const clamped = Math.min(1000, Math.max(0, raw));
-  return Math.round(clamped * 10) / 10;
+  const clamped = Math.min(max, Math.max(0, raw));
+  const decimals = max >= 100 ? 1 : 2;
+  const factor = 10 ** decimals;
+  return Math.round(clamped * factor) / factor;
 }
 
 export type RubricLivePreview =
@@ -362,7 +392,8 @@ export function buildRubricFeedbackSummary(
 
   lines.push("Resultado (passo 4)");
   lines.push(`Fórmula: ${rubric.formula}`);
-  lines.push(`Nota final (0 a 1000): ${formatScore(finalGrade)}`);
+  const max = parseGradeScaleMax(rubric.finalGradeMax);
+  lines.push(`${gradeScaleFinalLabel(max)}: ${formatScore(finalGrade)}`);
   if (rubric.minApprovalScore != null) {
     lines.push(
       `Mínimo para aprovação: ${formatScore(rubric.minApprovalScore)}${rubric.approvalNote ? ` — ${rubric.approvalNote}` : ""}`,
@@ -474,5 +505,6 @@ export function defaultSampleRubric(): EditalEvaluationRubric {
     minApprovalScore: 50,
     approvalNote:
       "O candidato será considerado aprovado se obtiver nota igual ou superior a 50,00 pontos.",
+    finalGradeMax: 100,
   };
 }

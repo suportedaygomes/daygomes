@@ -5,6 +5,8 @@ import type {
   RubricCriterion,
   RubricQuesito,
 } from "@/lib/editais/evaluation-rubric";
+import { GradeScaleSelect } from "@/components/editais/grade-scale-select";
+import { gradeScaleRangeLabel } from "@/lib/editais/grade-scale";
 import { defaultSampleRubric } from "@/lib/editais/evaluation-rubric";
 
 type Props = {
@@ -45,12 +47,20 @@ export function EvaluationRubricEditor({ value, onChange }: Props) {
     .filter(Boolean)
     .join(", ");
 
+  const finalMax = value.finalGradeMax ?? 1000;
+
   return (
     <div className="flex flex-col gap-6">
+      <GradeScaleSelect
+        value={finalMax}
+        onChange={(next) => onChange({ ...value, finalGradeMax: next })}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
           Defina os quesitos, critérios de pontuação e a fórmula do passo 4. O corretor preenche a
-          nota de cada quesito; a nota final (0 a 1000) é calculada automaticamente.
+          nota de cada quesito; a nota final ({gradeScaleRangeLabel(finalMax)}) é calculada
+          automaticamente.
         </p>
         <button
           type="button"
@@ -245,10 +255,12 @@ export function EvaluationRubricEditor({ value, onChange }: Props) {
           ) : null}
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium">
-          Nota mínima para aprovação (opcional)
+          Nota mínima para aprovação (opcional, na escala {gradeScaleRangeLabel(finalMax)})
           <input
             type="number"
             step="any"
+            min={0}
+            max={finalMax}
             className="field-input"
             value={value.minApprovalScore ?? ""}
             onChange={(event) => {

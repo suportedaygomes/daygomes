@@ -4,6 +4,11 @@ import { useState } from "react";
 import { MembroCorrecaoCardActions } from "@/components/editais/membro-correcao-actions";
 import { PhaseDescriptionContent } from "@/components/editais/phase-description-content";
 import { MemberPhaseStatusBadge } from "@/components/editais/member-phase-status-badge";
+import {
+  formatDisplayGrade,
+  parseGradeScaleMax,
+  type EditalGradeScaleMax,
+} from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { compressImageFileForUpload } from "@/lib/files/client-compress-image";
 import {
@@ -31,6 +36,7 @@ type MemberPhaseCardProps = {
     errorsNotes: string;
   } | null;
   trackLabel?: string;
+  gradeScaleMax?: EditalGradeScaleMax;
   defaultCollapsed?: boolean;
 };
 
@@ -48,8 +54,10 @@ export function MemberPhaseCard({
   quotaBlocksNewUpload = false,
   correction,
   trackLabel,
+  gradeScaleMax = 1000,
   defaultCollapsed = false,
 }: MemberPhaseCardProps) {
+  const scaleMax = parseGradeScaleMax(gradeScaleMax);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -157,7 +165,7 @@ export function MemberPhaseCard({
             <MemberPhaseStatusBadge phase={phaseForBadge} />
             {showCorrection && correction?.grade != null ? (
               <span className="text-sm font-semibold tabular-nums text-emerald-200">
-                Nota {correction.grade.toLocaleString("pt-BR")}
+                Nota {formatDisplayGrade(correction.grade, scaleMax)}
               </span>
             ) : null}
           </div>
@@ -172,11 +180,11 @@ export function MemberPhaseCard({
 
       {awaitingCorrection ? (
         <p className="text-sm text-beige">
-          Atividade enviada. Este tema fica bloqueado até o corretor publicar a correção.
+          Atividade enviada. Este tema fica bloqueado até a correção ser publicada.
         </p>
       ) : quotaBlocksNewUpload && !submissionStatus ? (
         <p className="text-sm text-amber-200">
-          Você já usou todas as correções da mentoria. Escolha outro tema só se o corretor liberar
+          Você já usou todas as correções da mentoria. Escolha outro tema só se a equipe liberar
           reenvio em um tema já enviado.
         </p>
       ) : expired && !submissionStatus ? (
@@ -186,8 +194,8 @@ export function MemberPhaseCard({
           {allowResubmit ? (
             <p className="text-sm text-beige sm:basis-full">
               {resubmitChargesQuota
-                ? "Reenvio liberado pelo corretor. Este envio usará 1 correção do seu plano."
-                : "Reenvio gratuito liberado pelo corretor. Não consome outra correção do plano."}
+                ? "Reenvio liberado pela equipe. Este envio usará 1 correção do seu plano."
+                : "Reenvio gratuito liberado pela equipe. Não consome outra correção do plano."}
             </p>
           ) : null}
           <label className="btn-secondary btn-sm w-full cursor-pointer sm:w-auto">
@@ -212,7 +220,7 @@ export function MemberPhaseCard({
           </button>
         </div>
       ) : submissionStatus === "corrigido" ? (
-        <p className="text-sm text-muted">Tema corrigido. Reenvio somente se o corretor liberar.</p>
+        <p className="text-sm text-muted">Tema corrigido. Reenvio somente se a equipe liberar.</p>
       ) : null}
 
       {file ? (
@@ -227,7 +235,9 @@ export function MemberPhaseCard({
 
       {showCorrection ? (
         <div className="rounded-xl border border-white/10 bg-field/80 p-4 text-sm">
-          <p><strong>Nota:</strong> {correction.grade ?? "—"}</p>
+          <p>
+            <strong>Nota:</strong> {formatDisplayGrade(correction.grade, scaleMax)}
+          </p>
           <p className="mt-2"><strong>Feedback:</strong> {correction.feedback || "—"}</p>
           <p className="mt-2">
             <strong>Comentários técnicos do professor:</strong> {correction.errorsNotes || "—"}
@@ -256,7 +266,7 @@ export function MemberPhaseCard({
               <MemberPhaseStatusBadge phase={phaseForBadge} />
               {correction?.grade != null ? (
                 <span className="text-sm font-semibold tabular-nums text-emerald-200">
-                  {correction.grade.toLocaleString("pt-BR")}
+                  {formatDisplayGrade(correction.grade, scaleMax)}
                 </span>
               ) : null}
             </div>

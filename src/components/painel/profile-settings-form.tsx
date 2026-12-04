@@ -205,7 +205,7 @@ export function ProfileSettingsForm({
         <h2 className="panel-title">Foto de perfil</h2>
         {isStaff ? (
           <p className="mt-2 text-sm text-muted">
-            Sua foto aparece na correção e na página &quot;Corretores&quot; do painel dos alunos.
+            Usada no painel da equipe. Alunos não veem nome nem foto do corretor na correção.
           </p>
         ) : null}
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -241,8 +241,7 @@ export function ProfileSettingsForm({
         <section className="panel-card">
           <h2 className="panel-title">Apresentação profissional</h2>
           <p className="mt-2 text-sm text-muted">
-            Formação, experiência e especialidades. Os alunos veem isso na correção e em
-            Corretores.
+            Formação, experiência e especialidades — só para referência interna da equipe.
           </p>
           <form onSubmit={onBioSubmit} className="mt-4 flex flex-col gap-4">
             <label className="flex flex-col gap-2 text-sm font-medium">
@@ -297,7 +296,7 @@ export function ProfileSettingsForm({
         <h2 className="panel-title">Data de nascimento</h2>
         {isStaff ? (
           <p className="mt-2 text-sm text-muted">
-            Usada para exibir sua idade na página Corretores (visível só para alunos).
+            Opcional; não é exibida aos alunos.
           </p>
         ) : null}
         <form onSubmit={onBirthSubmit} className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">

@@ -1,4 +1,6 @@
 import { computeEditalAverageByPhases } from "@/lib/editais/edital-phase-average";
+import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import {
   isDefinitiveCorrection,
@@ -44,6 +46,7 @@ export type MemberEnrollmentSummary = {
   submissionsCount: number;
   nextDeadlineAt: string | null;
   averageGrade: number | null;
+  gradeScaleMax: EditalGradeScaleMax;
 };
 
 export type MemberRecentCorrection = {
@@ -52,6 +55,7 @@ export type MemberRecentCorrection = {
   phaseTitle: string;
   phaseNumber: number;
   grade: number | null;
+  gradeScaleMax: EditalGradeScaleMax;
   updatedAt: string;
 };
 
@@ -74,7 +78,7 @@ export async function getMemberDashboardStats(
 
   const { data: enrollments } = await admin
     .from("member_edital_enrollments")
-    .select("id, edital_id, created_at, editais(title, submission_period_days)")
+    .select("id, edital_id, created_at, editais(title, submission_period_days, grade_scale_max)")
     .eq("member_id", memberId);
 
   const enrollmentSummaries: MemberEnrollmentSummary[] = [];
@@ -91,6 +95,7 @@ export async function getMemberDashboardStats(
       ? enrollment.editais[0]
       : enrollment.editais;
     const editalTitle = edital?.title ?? "Edital";
+    const gradeScaleMax = parseGradeScaleMax(edital?.grade_scale_max);
     const cargoName = "Todos os cargos";
 
     const { data: editalCargos } = await admin
@@ -184,6 +189,7 @@ export async function getMemberDashboardStats(
             phaseTitle: phase.title,
             phaseNumber: phase.phase_number,
             grade: gradeValue,
+            gradeScaleMax,
             updatedAt,
           });
 
@@ -274,6 +280,7 @@ export async function getMemberDashboardStats(
       submissionsCount: enrollmentSubmissions,
       nextDeadlineAt: nextDeadline?.toISOString() ?? null,
       averageGrade,
+      gradeScaleMax,
     });
   }
 

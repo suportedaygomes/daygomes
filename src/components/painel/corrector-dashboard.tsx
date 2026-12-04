@@ -27,7 +27,7 @@ export function CorrectorDashboard({ firstName, stats }: CorrectorDashboardProps
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label="Pendentes"
           value={stats.pendingTotal}
@@ -37,6 +37,18 @@ export function CorrectorDashboard({ firstName, stats }: CorrectorDashboardProps
               : "Nenhuma redação na fila"
           }
           accent={stats.pendingTotal > 0}
+        />
+        <StatCard
+          label="Prazos perdidos"
+          value={stats.missedDeadlineCount}
+          hint={
+            stats.missedDeadlineMemberCount > 0
+              ? `${stats.missedDeadlineMemberCount} membro(s) sem envio no prazo`
+              : "Nenhum atraso pendente"
+          }
+          accent={stats.missedDeadlineCount > 0}
+          actionHref="/painel/prazos-perdidos"
+          actionLabel="Ver perdidos"
         />
         <StatCard
           label="Corrigidas por você"
@@ -108,19 +120,31 @@ function StatCard({
   value,
   hint,
   accent = false,
+  actionHref,
+  actionLabel,
 }: {
   label: string;
   value: number | string;
   hint: string;
   accent?: boolean;
+  actionHref?: string;
+  actionLabel?: string;
 }) {
   return (
     <div
-      className={`panel-card ${accent ? "border-purple/35 ring-1 ring-purple/20" : ""}`}
+      className={`panel-card flex flex-col ${accent ? "border-purple/35 ring-1 ring-purple/20" : ""}`}
     >
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="mt-2 text-xs leading-5 text-muted">{hint}</p>
+      {actionHref && actionLabel && Number(value) > 0 ? (
+        <Link
+          href={actionHref}
+          className="mt-3 text-sm font-medium text-purple hover:underline"
+        >
+          {actionLabel}
+        </Link>
+      ) : null}
     </div>
   );
 }

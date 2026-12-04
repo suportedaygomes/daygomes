@@ -55,6 +55,8 @@ export function AdminDashboard({ firstName, stats }: AdminDashboardProps) {
               : "Nenhum envio em atraso"
           }
           accent={stats.missedDeadlineCount > 0}
+          actionHref="/painel/prazos-perdidos"
+          actionLabel="Ver perdidos"
         />
       </div>
 
@@ -131,11 +133,12 @@ export function AdminDashboard({ firstName, stats }: AdminDashboardProps) {
               obrigatório).
             </p>
           </div>
-          {stats.missedDeadlineCount > stats.missedDeadlines.length ? (
-            <p className="text-xs text-muted">
-              Mostrando {stats.missedDeadlines.length} de {stats.missedDeadlineCount}
-            </p>
-          ) : null}
+          <Link
+            href="/painel/prazos-perdidos"
+            className="text-sm font-medium text-purple hover:underline"
+          >
+            Ver perdidos
+          </Link>
         </div>
 
         <ul className="mt-4 flex flex-col gap-3">
@@ -176,19 +179,31 @@ function StatCard({
   value,
   hint,
   accent = false,
+  actionHref,
+  actionLabel,
 }: {
   label: string;
   value: number | string;
   hint: string;
   accent?: boolean;
+  actionHref?: string;
+  actionLabel?: string;
 }) {
   return (
     <div
-      className={`panel-card ${accent ? "border-purple/35 ring-1 ring-purple/20" : ""}`}
+      className={`panel-card flex flex-col ${accent ? "border-purple/35 ring-1 ring-purple/20" : ""}`}
     >
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="mt-2 text-xs leading-5 text-muted">{hint}</p>
+      {actionHref && actionLabel && Number(value) > 0 ? (
+        <Link
+          href={actionHref}
+          className="mt-3 text-sm font-medium text-purple hover:underline"
+        >
+          {actionLabel}
+        </Link>
+      ) : null}
     </div>
   );
 }

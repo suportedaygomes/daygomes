@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MemberEditalPriorGrades } from "@/lib/corrector/member-edital-prior-grades";
+import { formatDisplayGrade } from "@/lib/editais/grade-scale";
 
 type Props = {
   prior: MemberEditalPriorGrades;
@@ -42,7 +43,7 @@ export function MemberEditalPriorGradesPanel({ prior }: Props) {
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="text-lg font-semibold tabular-nums text-emerald-200">
-                {item.grade.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+                {formatDisplayGrade(item.grade, prior.gradeScaleMax)}
               </span>
               <Link
                 href={`/painel/correcoes/${item.submissionId}`}

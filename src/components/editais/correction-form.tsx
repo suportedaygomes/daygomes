@@ -6,6 +6,8 @@ import { FormEvent, useState } from "react";
 import { releaseCorrectionToQueue, saveCorrection } from "@/app/actions/corrections";
 import { CorrectionRubricPanel } from "@/components/editais/correction-rubric-panel";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import { gradeScaleRangeLabel } from "@/lib/editais/grade-scale";
 import type { EditalEvaluationRubric, RubricScores } from "@/lib/editais/evaluation-rubric";
 
 export type CorrectionResubmitMode = "none" | "free" | "charged";
@@ -17,6 +19,7 @@ type CorrectionFormProps = {
   downloadUrl: string | null;
   canReleaseToQueue?: boolean;
   evaluationRubric?: EditalEvaluationRubric | null;
+  gradeScaleMax?: EditalGradeScaleMax;
   initial?: {
     grade: number | null;
     feedback: string;
@@ -38,10 +41,12 @@ export function CorrectionForm({
   downloadUrl,
   canReleaseToQueue = false,
   evaluationRubric,
+  gradeScaleMax = 1000,
   initial,
 }: CorrectionFormProps) {
   const router = useRouter();
   const hasRubric = Boolean(evaluationRubric?.quesitos.length);
+  const manualScaleLabel = gradeScaleRangeLabel(gradeScaleMax);
 
   const [grade, setGrade] = useState(initial?.grade?.toString() ?? "");
   const [feedback, setFeedback] = useState(initial?.feedback ?? "");
@@ -149,12 +154,12 @@ export function CorrectionForm({
       ) : (
         <>
           <label className="flex flex-col gap-2 text-sm font-medium">
-            Nota (0 a 1000)
+            Nota ({manualScaleLabel})
             <input
               type="number"
               min={0}
-              max={1000}
-              step={0.1}
+              max={gradeScaleMax}
+              step={gradeScaleMax >= 100 ? 0.1 : 0.01}
               className="field-input"
               value={grade}
               onChange={(event) => setGrade(event.target.value)}

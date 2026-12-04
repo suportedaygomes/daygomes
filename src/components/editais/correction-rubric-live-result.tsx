@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { EditalEvaluationRubric, RubricScores } from "@/lib/editais/evaluation-rubric";
+import { gradeScaleFinalLabel } from "@/lib/editais/grade-scale";
 import { getRubricLivePreview, type RubricLivePreview } from "@/lib/editais/evaluation-rubric";
 
 type Props = {
@@ -71,7 +72,7 @@ function ReadyBlock({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-foreground">
-        Nota final (0 a 1000):{" "}
+        {gradeScaleFinalLabel(rubric.finalGradeMax ?? 1000)}:{" "}
         <span className="text-2xl font-bold tabular-nums text-purple">
           {preview.finalGrade.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
         </span>

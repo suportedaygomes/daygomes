@@ -13,7 +13,11 @@ import {
   validateRubricScores,
   type RubricScores,
 } from "@/lib/editais/evaluation-rubric";
-import { loadEvaluationRubricForSubmission } from "@/lib/editais/load-evaluation-rubric";
+import { isGradeWithinScale, parseGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  loadEvaluationRubricForSubmission,
+  loadGradeScaleForSubmission,
+} from "@/lib/editais/load-evaluation-rubric";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,6 +40,7 @@ export async function saveCorrection(input: {
   }
 
   const rubric = await loadEvaluationRubricForSubmission(input.submissionId);
+  const gradeScaleMax = await loadGradeScaleForSubmission(input.submissionId);
 
   let grade: number;
   let feedback: string;
@@ -54,8 +59,9 @@ export async function saveCorrection(input: {
     feedback = buildRubricFeedbackSummary(rubric, rubricScores, grade);
   } else {
     const manualGrade = Number(input.grade);
-    if (!Number.isFinite(manualGrade) || manualGrade < 0 || manualGrade > 1000) {
-      return { ok: false, message: "A nota deve estar entre 0 e 1000." };
+    const max = parseGradeScaleMax(gradeScaleMax);
+    if (!isGradeWithinScale(manualGrade, max)) {
+      return { ok: false, message: `A nota deve estar entre 0 e ${max}.` };
     }
     grade = manualGrade;
     feedback = (input.feedback ?? "").trim();

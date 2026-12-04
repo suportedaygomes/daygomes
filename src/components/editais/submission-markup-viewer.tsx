@@ -67,7 +67,7 @@ function MarkupDetailPanel({
           </button>
         </div>
         <p className="text-sm leading-6 text-muted">
-          {item.note.trim() || "O corretor não descreveu este ponto."}
+          {item.note.trim() || "Nenhuma observação neste ponto."}
         </p>
       </div>
     </div>
@@ -306,7 +306,7 @@ export function SubmissionMarkupViewer({
         </section>
       ) : (
         <p className="text-sm text-muted">
-          O corretor não registrou marcações visuais neste envio.
+          Não há marcações visuais nesta correção.
         </p>
       )}
 

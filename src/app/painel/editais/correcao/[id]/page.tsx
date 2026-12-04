@@ -4,6 +4,8 @@ import { PainelPage } from "@/components/painel/painel-page";
 import { MembroCorrecaoActions } from "@/components/editais/membro-correcao-actions";
 import { SubmissionMarkupViewer } from "@/components/editais/submission-markup-viewer";
 import { getCurrentProfile } from "@/lib/auth/profile";
+import { formatDisplayGrade } from "@/lib/editais/grade-scale";
+import { loadGradeScaleForSubmission } from "@/lib/editais/load-evaluation-rubric";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { normalizeImageRotation } from "@/lib/markup/image-rotation";
@@ -67,6 +69,9 @@ export default async function MembroCorrecaoDetalhePage({
     ? submission.edital_phases[0]
     : submission.edital_phases;
 
+  const gradeScaleMax = await loadGradeScaleForSubmission(id);
+  const gradeValue = parseSubmissionGrade(correction?.grade);
+
   const viewerMode = getAnnotatorViewerMode(submission);
   const annotations = parseAnnotations(markups?.annotations);
   const imageRotation = normalizeImageRotation(markups?.image_rotation);
@@ -86,11 +91,14 @@ export default async function MembroCorrecaoDetalhePage({
 
       <section className="panel-card flex flex-col gap-3 text-sm">
         <p>
-          <strong>Nota:</strong> {parseSubmissionGrade(correction?.grade) ?? "—"}
+          <strong>Nota:</strong> {formatDisplayGrade(gradeValue, gradeScaleMax)}
         </p>
         <p><strong>Feedback:</strong> {correction?.feedback || "—"}</p>
         <p>
           <strong>Comentários técnicos do professor:</strong> {correction?.errors_notes || "—"}
+        </p>
+        <p className="border-t border-white/10 pt-3 text-xs text-muted">
+          Corrigido pela equipe da Professora Day Gomes
         </p>
       </section>
 

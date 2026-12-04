@@ -11,6 +11,7 @@ import {
   countEnrollmentChargedResubmitsUsed,
   normalizeEnrollmentCorrectionQuota,
 } from "@/lib/editais/enrollment-quota";
+import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import {
   normalizeSubmissionPeriodDays,
@@ -30,7 +31,9 @@ export default async function MembroEditaisPage() {
   const admin = createAdminClient();
   const { data: enrollments } = await supabase
     .from("member_edital_enrollments")
-    .select("id, edital_id, correction_quota, created_at, editais(title, submission_period_days)")
+    .select(
+      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, grade_scale_max)",
+    )
     .eq("member_id", user.id);
 
   const editalIds = [...new Set((enrollments ?? []).map((row) => row.edital_id))];
@@ -164,6 +167,7 @@ export default async function MembroEditaisPage() {
       id: enrollment.id,
       editalId: enrollment.edital_id,
       editalTitle: edital?.title ?? "Edital",
+      gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
       correctionQuota,
       correctionsUsed,
       correctionsRemaining: remaining,

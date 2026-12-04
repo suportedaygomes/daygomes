@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth/profile";
+import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
   validateEvaluationRubric,
   type EditalEvaluationRubric,
@@ -92,10 +93,17 @@ export async function createEdital(input: CreateEditalInput) {
       return { ok: false, message: cargoCheck.message };
     }
 
+    const gradeScaleMax = parseGradeScaleMax(input.evaluationRubric?.finalGradeMax);
+
     const rubricResult = prepareEvaluationRubric(input.evaluationRubric);
     if (!rubricResult.ok) {
       return { ok: false, message: rubricResult.message };
     }
+
+    const evaluationRubric =
+      rubricResult.value != null
+        ? { ...rubricResult.value, finalGradeMax: gradeScaleMax }
+        : null;
 
     const submissionPeriodDays = normalizeSubmissionPeriodDays(input.submissionPeriodDays);
     const defaultCorrectionQuota = normalizeKiwifyMappingQuota(input.defaultCorrectionQuota);
@@ -108,7 +116,8 @@ export async function createEdital(input: CreateEditalInput) {
         title,
         submission_period_days: submissionPeriodDays,
         default_correction_quota: defaultCorrectionQuota,
-        evaluation_rubric: rubricResult.value,
+        evaluation_rubric: evaluationRubric,
+        grade_scale_max: gradeScaleMax,
         updated_at: new Date().toISOString(),
       })
       .select("id")

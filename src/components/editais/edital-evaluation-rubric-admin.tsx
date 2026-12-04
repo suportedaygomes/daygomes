@@ -11,6 +11,8 @@ import {
 } from "@/hooks/use-edital-admin-draft-sync";
 import type { EditalAdminDraftView } from "@/lib/editais/edital-admin-draft";
 import { rubricsEqual } from "@/lib/editais/edital-admin-draft";
+import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import { gradeScaleRangeLabel, parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
 import { emptyEvaluationRubric } from "@/lib/editais/evaluation-rubric";
 
@@ -19,6 +21,7 @@ type Props = {
   publishedRevision: string;
   adminDraft: EditalAdminDraftView | null;
   initialRubric: EditalEvaluationRubric | null;
+  publishedGradeScaleMax: EditalGradeScaleMax;
 };
 
 export function EditalEvaluationRubricAdmin({
@@ -26,12 +29,18 @@ export function EditalEvaluationRubricAdmin({
   publishedRevision,
   adminDraft,
   initialRubric,
+  publishedGradeScaleMax,
 }: Props) {
   const router = useRouter();
-  const published = useMemo(
-    () => initialRubric ?? emptyEvaluationRubric(),
-    [initialRubric],
-  );
+  const published = useMemo(() => {
+    const base = initialRubric ?? emptyEvaluationRubric(publishedGradeScaleMax);
+    return {
+      ...base,
+      finalGradeMax: parseGradeScaleMax(
+        initialRubric?.finalGradeMax ?? publishedGradeScaleMax,
+      ),
+    };
+  }, [initialRubric, publishedGradeScaleMax]);
 
   const hydratedRef = useRef(false);
   const [rubric, setRubric] = useState<EditalEvaluationRubric>(published);
@@ -42,8 +51,10 @@ export function EditalEvaluationRubricAdmin({
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [scalePending, setScalePending] = useState(false);
 
   const hasUnpublishedChanges = !rubricsEqual(published, rubric);
+  const hasScaleChanges = rubric.finalGradeMax !== published.finalGradeMax;
   const draftRevisionMismatch =
     Boolean(adminDraft?.evaluationRubric) &&
     adminDraft?.publishedRevision !== publishedRevision;
@@ -85,6 +96,33 @@ export function EditalEvaluationRubricAdmin({
     setMessage("Rascunho dos quesitos descartado.");
   }
 
+  async function saveGradeScale() {
+    setError("");
+    setMessage("");
+    setScalePending(true);
+    try {
+      const response = await fetch(`/api/admin/editais/${editalId}/grade-scale`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gradeScaleMax: rubric.finalGradeMax }),
+      });
+      const result = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!response.ok || !result?.ok) {
+        setError(result?.message ?? "Não foi possível salvar a escala.");
+        return;
+      }
+      setMessage(result.message ?? "Escala da nota atualizada.");
+      router.refresh();
+    } catch {
+      setError("Não foi possível salvar a escala. Tente novamente.");
+    } finally {
+      setScalePending(false);
+    }
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -121,8 +159,12 @@ export function EditalEvaluationRubricAdmin({
       <div>
         <h2 className="panel-title">Quesitos avaliativos</h2>
         <p className="mt-1 text-sm text-muted">
-          Usados pelo corretor na correção e no cálculo automático da nota (0 a 1000). Rascunho
-          sincroniza no servidor até você publicar.
+          Escala publicada:{" "}
+          <strong className="text-foreground">
+            {gradeScaleRangeLabel(published.finalGradeMax)}
+          </strong>
+          . Com quesitos, o corretor preenche cada critério e a nota final segue essa escala. O
+          rascunho sincroniza no servidor até você publicar.
         </p>
       </div>
 
@@ -142,6 +184,16 @@ export function EditalEvaluationRubricAdmin({
         {error ? <p className="alert-error">{error}</p> : null}
         {message ? <p className="alert-success">{message}</p> : null}
         <div className="flex flex-wrap items-center gap-3">
+          {hasScaleChanges ? (
+            <button
+              type="button"
+              disabled={scalePending || pending}
+              className="btn-primary w-fit"
+              onClick={() => void saveGradeScale()}
+            >
+              {scalePending ? "Salvando escala..." : "Salvar escala da nota"}
+            </button>
+          ) : null}
           <button
             type="submit"
             disabled={pending || !hasUnpublishedChanges}

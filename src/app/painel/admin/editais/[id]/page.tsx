@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { EditalAttachmentsAdmin } from "@/components/editais/edital-attachments-admin";
 import { EditEditalForm } from "@/components/editais/edit-edital-form";
 import { EditalEvaluationRubricAdmin } from "@/components/editais/edital-evaluation-rubric-admin";
+import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import { parseEvaluationRubric } from "@/lib/editais/evaluation-rubric";
 import { formatEditalDefaultCorrectionQuota } from "@/components/editais/correction-quota-select";
 import { normalizeCorrectionQuota } from "@/lib/editais/enrollment-quota";
@@ -26,7 +27,7 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
   const { data: edital } = await supabase
     .from("editais")
     .select(
-      "id, title, evaluation_rubric, submission_period_days, default_correction_quota, updated_at",
+      "id, title, evaluation_rubric, grade_scale_max, submission_period_days, default_correction_quota, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -124,6 +125,7 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
         publishedRevision={edital.updated_at}
         adminDraft={adminDraft}
         initialRubric={parseEvaluationRubric(edital.evaluation_rubric)}
+        publishedGradeScaleMax={parseGradeScaleMax(edital.grade_scale_max)}
       />
 
       <section className="panel-card h-fit max-w-xl">

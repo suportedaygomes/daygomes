@@ -4,6 +4,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PainelBrandEyebrow } from "@/components/painel/painel-brand-eyebrow";
 import { PainelPage } from "@/components/painel/painel-page";
 import type { MemberDashboardStats, MemberNotification } from "@/lib/member/dashboard-stats";
+import { formatDisplayGrade } from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 
 type MemberDashboardProps = {
@@ -60,7 +61,7 @@ export function MemberDashboard({ firstName, stats }: MemberDashboardProps) {
           <StatCard
             label="Na correção"
             value={stats.submittedForCorrection}
-            hint={stats.submittedForCorrection > 0 ? "Com o corretor" : "Fila vazia"}
+            hint={stats.submittedForCorrection > 0 ? "Em correção" : "Fila vazia"}
             accent={stats.submittedForCorrection > 0}
           />
           <StatCard
@@ -137,7 +138,7 @@ export function MemberDashboard({ firstName, stats }: MemberDashboardProps) {
                 </p>
                 {item.averageGrade != null ? (
                   <p className="mt-1.5 text-sm font-medium tabular-nums">
-                    Média: {item.averageGrade.toLocaleString("pt-BR")}
+                    Média: {formatDisplayGrade(item.averageGrade, item.gradeScaleMax)}
                     <span className="font-normal text-muted">
                       {" "}
                       · {item.phasesTotal} {item.phasesTotal === 1 ? "tema" : "temas"} no
@@ -187,7 +188,7 @@ export function MemberDashboard({ firstName, stats }: MemberDashboardProps) {
                   </p>
                   <p className="mt-1 text-muted">{item.phaseTitle}</p>
                   <p className="mt-1 text-xs text-muted">
-                    Nota {item.grade ?? "—"} ·{" "}
+                    Nota {formatDisplayGrade(item.grade, item.gradeScaleMax)} ·{" "}
                     {new Date(item.updatedAt).toLocaleString("pt-BR")}
                   </p>
                 </Link>

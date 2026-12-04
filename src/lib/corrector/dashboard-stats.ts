@@ -1,10 +1,13 @@
 import { listPendingSubmissionsForStaff } from "@/lib/corrector/pending-queue";
+import { loadMissedDeadlineRows } from "@/lib/staff/missed-deadline-report";
 import { createClient } from "@/lib/supabase/server";
 
 export type CorrectorDashboardStats = {
   pendingTotal: number;
   pendingEnviado: number;
   pendingEmCorrecao: number;
+  missedDeadlineCount: number;
+  missedDeadlineMemberCount: number;
   correctedByMe: number;
   correctedThisWeek: number;
   oldestPendingDays: number | null;
@@ -71,10 +74,15 @@ export async function getCorrectorDashboardStats(
     .eq("corrector_id", correctorId)
     .gte("updated_at", weekStart);
 
+  const missedRows = await loadMissedDeadlineRows();
+  const missedDeadlineMemberCount = new Set(missedRows.map((row) => row.memberId)).size;
+
   return {
     pendingTotal: pending.length,
     pendingEnviado,
     pendingEmCorrecao,
+    missedDeadlineCount: missedRows.length,
+    missedDeadlineMemberCount,
     correctedByMe: correctedByMe ?? 0,
     correctedThisWeek: correctedThisWeek ?? 0,
     oldestPendingDays,

@@ -39,7 +39,6 @@ export async function updateBirthDate(birthDate: string | null) {
   }
 
   revalidatePath("/painel/perfil");
-  revalidatePath("/painel/corretores");
   return { ok: true, message: "Data de nascimento atualizada." };
 }
 
@@ -102,6 +101,5 @@ export async function updateProfileBio(bio: string) {
   }
 
   revalidatePath("/painel/perfil");
-  revalidatePath("/painel/corretores");
   return { ok: true, message: "Descrição atualizada." };
 }

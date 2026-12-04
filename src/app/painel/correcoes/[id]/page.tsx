@@ -7,7 +7,10 @@ import {
   listEditalAttachments,
   resolveEditalIdForSubmission,
 } from "@/lib/editais/attachments";
-import { loadEvaluationRubricForSubmission } from "@/lib/editais/load-evaluation-rubric";
+import {
+  loadEvaluationRubricForSubmission,
+  loadGradeScaleForSubmission,
+} from "@/lib/editais/load-evaluation-rubric";
 import type { RubricScores } from "@/lib/editais/evaluation-rubric";
 import { MemberContactCard } from "@/components/painel/member-contact-card";
 import { PainelPage } from "@/components/painel/painel-page";
@@ -76,7 +79,10 @@ export default async function CorrecaoDetailPage({
     .eq("submission_id", id)
     .maybeSingle();
 
-  const evaluationRubric = await loadEvaluationRubricForSubmission(id);
+  const [evaluationRubric, gradeScaleMax] = await Promise.all([
+    loadEvaluationRubricForSubmission(id),
+    loadGradeScaleForSubmission(id),
+  ]);
   const initialRubricScores =
     correction?.rubric_scores &&
     typeof correction.rubric_scores === "object" &&
@@ -129,6 +135,7 @@ export default async function CorrecaoDetailPage({
           downloadUrl={`/api/submissions/${id}/download`}
           canReleaseToQueue={canReleaseToQueue}
           evaluationRubric={evaluationRubric}
+          gradeScaleMax={gradeScaleMax}
           initial={
             correction
               ? {
