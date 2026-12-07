@@ -11,7 +11,11 @@ import {
   countEnrollmentChargedResubmitsUsed,
   normalizeEnrollmentCorrectionQuota,
 } from "@/lib/editais/enrollment-quota";
-import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  gradeScaleHintsFromEvaluationRubric,
+  parseGradeScaleMax,
+  type GradeScaleDisplayHints,
+} from "@/lib/editais/grade-scale";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import {
   normalizeSubmissionPeriodDays,
@@ -32,7 +36,7 @@ export default async function MembroEditaisPage() {
   const { data: enrollments } = await supabase
     .from("member_edital_enrollments")
     .select(
-      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, grade_scale_max)",
+      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, grade_scale_max, evaluation_rubric)",
     )
     .eq("member_id", user.id);
 
@@ -163,11 +167,16 @@ export default async function MembroEditaisPage() {
       })),
     );
 
+    const gradeScaleHints: GradeScaleDisplayHints = gradeScaleHintsFromEvaluationRubric(
+      edital?.evaluation_rubric,
+    );
+
     views.push({
       id: enrollment.id,
       editalId: enrollment.edital_id,
       editalTitle: edital?.title ?? "Edital",
       gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
+      gradeScaleHints,
       correctionQuota,
       correctionsUsed,
       correctionsRemaining: remaining,

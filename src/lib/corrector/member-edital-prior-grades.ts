@@ -3,7 +3,12 @@ import "server-only";
 import { unwrapSingle } from "@/lib/corrector/submission-row-utils";
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { activityKindShortLabel, cargoDisplayName } from "@/lib/editais/activity-kind";
-import { parseGradeScaleMax, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  gradeScaleHintsFromEvaluationRubric,
+  parseGradeScaleMax,
+  type EditalGradeScaleMax,
+  type GradeScaleDisplayHints,
+} from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -19,6 +24,7 @@ export type MemberEditalPriorGrade = {
 export type MemberEditalPriorGrades = {
   editalTitle: string;
   gradeScaleMax: EditalGradeScaleMax;
+  gradeScaleHints: GradeScaleDisplayHints;
   grades: MemberEditalPriorGrade[];
 };
 
@@ -31,7 +37,7 @@ export async function loadMemberEditalPriorGrades(
 
   const { data: edital } = await admin
     .from("editais")
-    .select("title, grade_scale_max")
+    .select("title, grade_scale_max, evaluation_rubric")
     .eq("id", editalId)
     .maybeSingle();
 
@@ -47,6 +53,7 @@ export async function loadMemberEditalPriorGrades(
       ? {
           editalTitle: edital.title,
           gradeScaleMax: parseGradeScaleMax(edital.grade_scale_max),
+          gradeScaleHints: gradeScaleHintsFromEvaluationRubric(edital.evaluation_rubric),
           grades: [],
         }
       : null;
@@ -111,6 +118,7 @@ export async function loadMemberEditalPriorGrades(
   return {
     editalTitle: edital?.title?.trim() || "Edital",
     gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
+    gradeScaleHints: gradeScaleHintsFromEvaluationRubric(edital?.evaluation_rubric),
     grades,
   };
 }

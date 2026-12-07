@@ -43,7 +43,7 @@ export function MemberEditalPriorGradesPanel({ prior }: Props) {
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="text-lg font-semibold tabular-nums text-emerald-200">
-                {formatDisplayGrade(item.grade, prior.gradeScaleMax)}
+                {formatDisplayGrade(item.grade, prior.gradeScaleMax, prior.gradeScaleHints)}
               </span>
               <Link
                 href={`/painel/correcoes/${item.submissionId}`}

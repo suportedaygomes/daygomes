@@ -12,7 +12,11 @@ import {
   classifyMemberPhase,
   type MemberPhaseBucket,
 } from "@/lib/editais/member-phase-status";
-import { formatDisplayGrade, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  formatDisplayGrade,
+  type EditalGradeScaleMax,
+  type GradeScaleDisplayHints,
+} from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 
 export type MemberPhaseView = {
@@ -47,6 +51,7 @@ export type MemberEnrollmentView = {
   editalId: string;
   editalTitle: string;
   gradeScaleMax: EditalGradeScaleMax;
+  gradeScaleHints: GradeScaleDisplayHints;
   correctionQuota: number;
   correctionsUsed: number;
   correctionsRemaining: number;
@@ -200,7 +205,11 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
           <p className="text-sm text-muted">
             Média nos temas corrigidos:{" "}
             <strong className="text-foreground">
-              {formatDisplayGrade(enrollment.averageGrade, enrollment.gradeScaleMax)}
+              {formatDisplayGrade(
+                enrollment.averageGrade,
+                enrollment.gradeScaleMax,
+                enrollment.gradeScaleHints,
+              )}
             </strong>
           </p>
         ) : null}
@@ -270,6 +279,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                   correction={phase.correction}
                   trackLabel={phase.trackLabel}
                   gradeScaleMax={enrollment.gradeScaleMax}
+                  gradeScaleHints={enrollment.gradeScaleHints}
                   defaultCollapsed
                 />
               </li>
@@ -406,6 +416,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                   correction={pickerPhase.correction}
                   trackLabel={pickerPhase.trackLabel}
                   gradeScaleMax={enrollment.gradeScaleMax}
+                  gradeScaleHints={enrollment.gradeScaleHints}
                 />
               ) : (
                 filteredTrackPhases.map((phase) => (
@@ -425,6 +436,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                     correction={phase.correction}
                     trackLabel={phase.trackLabel}
                     gradeScaleMax={enrollment.gradeScaleMax}
+                    gradeScaleHints={enrollment.gradeScaleHints}
                     defaultCollapsed={
                       classifyMemberPhase(phase) === "corrected" && manyPhases
                     }

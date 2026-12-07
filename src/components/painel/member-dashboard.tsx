@@ -138,7 +138,12 @@ export function MemberDashboard({ firstName, stats }: MemberDashboardProps) {
                 </p>
                 {item.averageGrade != null ? (
                   <p className="mt-1.5 text-sm font-medium tabular-nums">
-                    Média: {formatDisplayGrade(item.averageGrade, item.gradeScaleMax)}
+                    Média:{" "}
+                    {formatDisplayGrade(
+                      item.averageGrade,
+                      item.gradeScaleMax,
+                      item.gradeScaleHints,
+                    )}
                     <span className="font-normal text-muted">
                       {" "}
                       · {item.phasesTotal} {item.phasesTotal === 1 ? "tema" : "temas"} no
@@ -188,7 +193,8 @@ export function MemberDashboard({ firstName, stats }: MemberDashboardProps) {
                   </p>
                   <p className="mt-1 text-muted">{item.phaseTitle}</p>
                   <p className="mt-1 text-xs text-muted">
-                    Nota {formatDisplayGrade(item.grade, item.gradeScaleMax)} ·{" "}
+                    Nota{" "}
+                    {formatDisplayGrade(item.grade, item.gradeScaleMax, item.gradeScaleHints)} ·{" "}
                     {new Date(item.updatedAt).toLocaleString("pt-BR")}
                   </p>
                 </Link>

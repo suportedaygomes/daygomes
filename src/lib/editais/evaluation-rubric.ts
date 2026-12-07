@@ -100,9 +100,11 @@ export function parseEvaluationRubric(value: unknown): EditalEvaluationRubric | 
   const approvalNote =
     typeof row.approvalNote === "string" ? row.approvalNote.trim() : "";
 
-  const finalGradeMax = parseGradeScaleMax(
-    (row as { finalGradeMax?: unknown }).finalGradeMax,
-  );
+  const rawFinalMax = (row as { finalGradeMax?: unknown }).finalGradeMax;
+  const finalGradeMax =
+    rawFinalMax === undefined || rawFinalMax === null
+      ? 1000
+      : parseGradeScaleMax(rawFinalMax);
 
   return {
     quesitos,

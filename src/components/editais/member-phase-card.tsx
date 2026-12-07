@@ -8,6 +8,7 @@ import {
   formatDisplayGrade,
   parseGradeScaleMax,
   type EditalGradeScaleMax,
+  type GradeScaleDisplayHints,
 } from "@/lib/editais/grade-scale";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { compressImageFileForUpload } from "@/lib/files/client-compress-image";
@@ -37,6 +38,7 @@ type MemberPhaseCardProps = {
   } | null;
   trackLabel?: string;
   gradeScaleMax?: EditalGradeScaleMax;
+  gradeScaleHints?: GradeScaleDisplayHints;
   defaultCollapsed?: boolean;
 };
 
@@ -55,6 +57,7 @@ export function MemberPhaseCard({
   correction,
   trackLabel,
   gradeScaleMax = 1000,
+  gradeScaleHints,
   defaultCollapsed = false,
 }: MemberPhaseCardProps) {
   const scaleMax = parseGradeScaleMax(gradeScaleMax);
@@ -165,7 +168,7 @@ export function MemberPhaseCard({
             <MemberPhaseStatusBadge phase={phaseForBadge} />
             {showCorrection && correction?.grade != null ? (
               <span className="text-sm font-semibold tabular-nums text-emerald-200">
-                Nota {formatDisplayGrade(correction.grade, scaleMax)}
+                Nota {formatDisplayGrade(correction.grade, scaleMax, gradeScaleHints)}
               </span>
             ) : null}
           </div>
@@ -236,7 +239,8 @@ export function MemberPhaseCard({
       {showCorrection ? (
         <div className="rounded-xl border border-white/10 bg-field/80 p-4 text-sm">
           <p>
-            <strong>Nota:</strong> {formatDisplayGrade(correction.grade, scaleMax)}
+            <strong>Nota:</strong>{" "}
+            {formatDisplayGrade(correction.grade, scaleMax, gradeScaleHints)}
           </p>
           <p className="mt-2"><strong>Feedback:</strong> {correction.feedback || "—"}</p>
           <p className="mt-2">
@@ -266,7 +270,7 @@ export function MemberPhaseCard({
               <MemberPhaseStatusBadge phase={phaseForBadge} />
               {correction?.grade != null ? (
                 <span className="text-sm font-semibold tabular-nums text-emerald-200">
-                  {formatDisplayGrade(correction.grade, scaleMax)}
+                  {formatDisplayGrade(correction.grade, scaleMax, gradeScaleHints)}
                 </span>
               ) : null}
             </div>

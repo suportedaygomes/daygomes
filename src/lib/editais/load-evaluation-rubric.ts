@@ -1,4 +1,9 @@
-import { parseGradeScaleMax, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  gradeScaleHintsFromEvaluationRubric,
+  parseGradeScaleMax,
+  type EditalGradeScaleMax,
+  type GradeScaleDisplayHints,
+} from "@/lib/editais/grade-scale";
 import {
   parseEvaluationRubric,
   resolveRubricFinalGradeMax,
@@ -77,6 +82,21 @@ export async function loadGradeScaleForSubmission(
   const row = await loadEditalRubricRow(editalId);
   if (!row) return 1000;
   return resolveRubricFinalGradeMax(row.rubric, row.columnMax);
+}
+
+export async function loadGradeScaleDisplayHintsForSubmission(
+  submissionId: string,
+): Promise<GradeScaleDisplayHints> {
+  const editalId = await resolveEditalIdForSubmission(submissionId);
+  if (!editalId) return {};
+  const admin = createAdminClient();
+  const { data: edital } = await admin
+    .from("editais")
+    .select("evaluation_rubric")
+    .eq("id", editalId)
+    .maybeSingle();
+
+  return gradeScaleHintsFromEvaluationRubric(edital?.evaluation_rubric);
 }
 
 export async function loadGradeScaleForEdital(

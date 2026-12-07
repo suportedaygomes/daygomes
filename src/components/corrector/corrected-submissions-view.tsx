@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { CorrectedSubmissionListRow } from "@/lib/corrector/corrected-queue";
+import { formatDisplayGrade } from "@/lib/editais/grade-scale";
 import {
   buildEditalCountSummaries,
   filterCorrectedSubmissions,
@@ -231,9 +232,11 @@ export function CorrectedSubmissionsView({
                 <p className="font-semibold">{submission.memberName}</p>
                 <span className="badge-grade">
                   Nota{" "}
-                  {submission.grade != null
-                    ? `${submission.grade.toLocaleString("pt-BR")} de ${submission.gradeScaleMax.toLocaleString("pt-BR")}`
-                    : "—"}
+                  {formatDisplayGrade(
+                    submission.grade,
+                    submission.gradeScaleMax,
+                    submission.gradeScaleHints,
+                  )}
                 </span>
                 {submission.allowResubmit ? (
                   <span className="badge-sky">Reenvio liberado</span>

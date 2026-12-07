@@ -1,6 +1,10 @@
 import { computeEditalAverageByPhases } from "@/lib/editais/edital-phase-average";
 import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
-import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
+import {
+  gradeScaleHintsFromEvaluationRubric,
+  parseGradeScaleMax,
+  type GradeScaleDisplayHints,
+} from "@/lib/editais/grade-scale";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import {
   isDefinitiveCorrection,
@@ -47,6 +51,7 @@ export type MemberEnrollmentSummary = {
   nextDeadlineAt: string | null;
   averageGrade: number | null;
   gradeScaleMax: EditalGradeScaleMax;
+  gradeScaleHints: GradeScaleDisplayHints;
 };
 
 export type MemberRecentCorrection = {
@@ -56,6 +61,7 @@ export type MemberRecentCorrection = {
   phaseNumber: number;
   grade: number | null;
   gradeScaleMax: EditalGradeScaleMax;
+  gradeScaleHints: GradeScaleDisplayHints;
   updatedAt: string;
 };
 
@@ -78,7 +84,9 @@ export async function getMemberDashboardStats(
 
   const { data: enrollments } = await admin
     .from("member_edital_enrollments")
-    .select("id, edital_id, created_at, editais(title, submission_period_days, grade_scale_max)")
+    .select(
+      "id, edital_id, created_at, editais(title, submission_period_days, grade_scale_max, evaluation_rubric)",
+    )
     .eq("member_id", memberId);
 
   const enrollmentSummaries: MemberEnrollmentSummary[] = [];
@@ -96,6 +104,7 @@ export async function getMemberDashboardStats(
       : enrollment.editais;
     const editalTitle = edital?.title ?? "Edital";
     const gradeScaleMax = parseGradeScaleMax(edital?.grade_scale_max);
+    const gradeScaleHints = gradeScaleHintsFromEvaluationRubric(edital?.evaluation_rubric);
     const cargoName = "Todos os cargos";
 
     const { data: editalCargos } = await admin
@@ -190,6 +199,7 @@ export async function getMemberDashboardStats(
             phaseNumber: phase.phase_number,
             grade: gradeValue,
             gradeScaleMax,
+            gradeScaleHints,
             updatedAt,
           });
 
@@ -281,6 +291,7 @@ export async function getMemberDashboardStats(
       nextDeadlineAt: nextDeadline?.toISOString() ?? null,
       averageGrade,
       gradeScaleMax,
+      gradeScaleHints,
     });
   }
 

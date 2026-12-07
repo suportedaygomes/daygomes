@@ -5,7 +5,10 @@ import { MembroCorrecaoActions } from "@/components/editais/membro-correcao-acti
 import { SubmissionMarkupViewer } from "@/components/editais/submission-markup-viewer";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { formatDisplayGrade } from "@/lib/editais/grade-scale";
-import { loadGradeScaleForSubmission } from "@/lib/editais/load-evaluation-rubric";
+import {
+  loadGradeScaleDisplayHintsForSubmission,
+  loadGradeScaleForSubmission,
+} from "@/lib/editais/load-evaluation-rubric";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { normalizeImageRotation } from "@/lib/markup/image-rotation";
@@ -69,7 +72,10 @@ export default async function MembroCorrecaoDetalhePage({
     ? submission.edital_phases[0]
     : submission.edital_phases;
 
-  const gradeScaleMax = await loadGradeScaleForSubmission(id);
+  const [gradeScaleMax, gradeScaleHints] = await Promise.all([
+    loadGradeScaleForSubmission(id),
+    loadGradeScaleDisplayHintsForSubmission(id),
+  ]);
   const gradeValue = parseSubmissionGrade(correction?.grade);
 
   const viewerMode = getAnnotatorViewerMode(submission);
@@ -91,7 +97,8 @@ export default async function MembroCorrecaoDetalhePage({
 
       <section className="panel-card flex flex-col gap-3 text-sm">
         <p>
-          <strong>Nota:</strong> {formatDisplayGrade(gradeValue, gradeScaleMax)}
+          <strong>Nota:</strong>{" "}
+          {formatDisplayGrade(gradeValue, gradeScaleMax, gradeScaleHints)}
         </p>
         <p><strong>Feedback:</strong> {correction?.feedback || "—"}</p>
         <p>
