@@ -107,7 +107,7 @@ export function KiwifyMappingForm({ editais }: KiwifyMappingFormProps) {
           <strong className="text-foreground">
             {formatEditalDefaultCorrectionQuota(selectedEdital.defaultCorrectionQuota)}
           </strong>
-          . Ajuste abaixo se este produto for pacote avulso (ex.: +4 correções no Zero à Prova).
+          . Ajuste abaixo se este produto for pacote avulso de correções.
         </p>
       ) : null}
       <CorrectionQuotaSelect

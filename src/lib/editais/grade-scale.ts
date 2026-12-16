@@ -1,21 +1,32 @@
-export const GRADE_SCALE_OPTIONS = [10, 100, 1000] as const;
+export const GRADE_SCALE_PRESETS = [10, 100, 1000] as const;
 
-export type EditalGradeScaleMax = (typeof GRADE_SCALE_OPTIONS)[number];
+/** @deprecated Use GRADE_SCALE_PRESETS */
+export const GRADE_SCALE_OPTIONS = GRADE_SCALE_PRESETS;
+
+export const MIN_GRADE_SCALE_MAX = 1;
+export const MAX_GRADE_SCALE_MAX = 1000;
+
+/** Nota final máxima do edital (1–1000; atalhos comuns: 10, 100, 1000). */
+export type EditalGradeScaleMax = number;
 
 export type GradeScaleDisplayHints = {
   finalGradeMax?: EditalGradeScaleMax;
   minApprovalScore?: number | null;
 };
 
+export function isGradeScalePreset(value: number): value is (typeof GRADE_SCALE_PRESETS)[number] {
+  return (GRADE_SCALE_PRESETS as readonly number[]).includes(value);
+}
+
 export function parseGradeScaleMax(value: unknown): EditalGradeScaleMax {
   const n = typeof value === "number" ? value : Number(value);
-  if (n === 10 || n === 100 || n === 1000) return n;
-  return 1000;
+  if (!Number.isFinite(n)) return MAX_GRADE_SCALE_MAX;
+  return Math.min(MAX_GRADE_SCALE_MAX, Math.max(MIN_GRADE_SCALE_MAX, Math.round(n)));
 }
 
 /** Evita "1.000" no pt-BR para o teto da escala (confunde com decimal). */
 export function formatGradeScaleMax(max: EditalGradeScaleMax): string {
-  return max.toLocaleString("pt-BR", { useGrouping: false });
+  return parseGradeScaleMax(max).toLocaleString("pt-BR", { useGrouping: false });
 }
 
 export function gradeScaleRangeLabel(max: EditalGradeScaleMax): string {
@@ -37,7 +48,7 @@ export function gradeScaleHintsFromEvaluationRubric(
 
   if (row.finalGradeMax !== undefined && row.finalGradeMax !== null) {
     const parsed = parseGradeScaleMax(row.finalGradeMax);
-    if (parsed !== 1000) {
+    if (parsed !== MAX_GRADE_SCALE_MAX || !isGradeScalePreset(parsed)) {
       hints.finalGradeMax = parsed;
     }
   }
@@ -56,8 +67,8 @@ export function gradeScaleHintsFromEvaluationRubric(
 export function inferLegacyGradeScaleMaxFromGrade(
   grade: number | null | undefined,
 ): EditalGradeScaleMax {
-  if (grade == null || !Number.isFinite(grade)) return 1000;
-  if (grade > 100) return 1000;
+  if (grade == null || !Number.isFinite(grade)) return MAX_GRADE_SCALE_MAX;
+  if (grade > 100) return MAX_GRADE_SCALE_MAX;
   if (grade > 10) return 100;
   return 10;
 }
@@ -72,7 +83,7 @@ export function resolveDisplayGradeScaleMax(
   }
 
   const configured = parseGradeScaleMax(configuredMax);
-  if (configured !== 1000) {
+  if (configured !== MAX_GRADE_SCALE_MAX || !isGradeScalePreset(configured)) {
     return configured;
   }
 
@@ -105,5 +116,6 @@ export function isGradeWithinScale(
   grade: number,
   max: EditalGradeScaleMax,
 ): boolean {
-  return Number.isFinite(grade) && grade >= 0 && grade <= max;
+  const ceiling = parseGradeScaleMax(max);
+  return Number.isFinite(grade) && grade >= 0 && grade <= ceiling;
 }

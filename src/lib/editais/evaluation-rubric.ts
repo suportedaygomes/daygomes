@@ -24,7 +24,7 @@ export type EditalEvaluationRubric = {
   formula: string;
   minApprovalScore: number | null;
   approvalNote: string;
-  /** Nota final máxima do edital (10, 100 ou 1000). */
+  /** Nota final máxima do edital (1–1000; ex.: 30). */
   finalGradeMax: EditalGradeScaleMax;
 };
 

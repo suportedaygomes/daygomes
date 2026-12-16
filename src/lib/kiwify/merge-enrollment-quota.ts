@@ -2,7 +2,7 @@
  * Combina cota já existente na inscrição com a cota do produto Kiwify recém-comprado.
  *
  * - Produto com 0 correções (mentoria só conteúdo): não reduz cota; mantém pacotes já comprados.
- * - Produto com 1–4 correções: usa o maior valor (upgrade de pacote).
+ * - Produto com correções: usa o maior valor (upgrade de pacote).
  */
 export function mergeKiwifyEnrollmentQuota(
   existingQuota: number | null | undefined,

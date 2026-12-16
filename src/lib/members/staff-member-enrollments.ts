@@ -20,7 +20,7 @@ function describePlan(quota: number): string {
     return "Mentoria só conteúdo (0 correções no plano — pacote avulso pode aumentar a cota)";
   }
   if (quota === 4) {
-    return "Plano com 4 correções incluídas";
+    return "Plano com correções incluídas";
   }
   if (quota > 4) {
     return `Cota ampliada pelo admin (${quota} correções no total do plano)`;

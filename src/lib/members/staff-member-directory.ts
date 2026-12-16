@@ -22,7 +22,7 @@ export type StaffMemberDirectoryRow = {
   correctionsUsed: number;
   /** Correções ainda disponíveis para envio (soma das mentorias). */
   correctionsRemaining: number;
-  /** Cota total contratada (soma das mentorias, 0–4 cada). */
+  /** Cota total contratada (soma das mentorias, até 99 cada). */
   correctionsQuota: number;
 };
 

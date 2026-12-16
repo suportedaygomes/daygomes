@@ -225,7 +225,7 @@ export function StaffMembersDirectoryView({ members }: StaffMembersDirectoryView
           <strong>Entrada:</strong> data de criação da conta na plataforma.{" "}
           <strong>Correções:</strong> formato <em>disponíveis / cota total</em> (soma de todas as
           mentorias). <strong>0 / 0</strong> = mentoria só conteúdo, sem envio para correção.{" "}
-          <strong>0 / 4</strong> = já usou as 4 correções do plano.
+          <strong>0 / N</strong> = já usou todas as correções do plano da mentoria.
         </p>
       ) : null}
     </div>

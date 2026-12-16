@@ -204,8 +204,8 @@ export default async function MembroEditaisPage() {
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Meus editais</h1>
         <p className="mt-2 text-muted">
-          Escolha cargo, modalidade e tema dentro da sua cota. Com 4 envios e 5 temas possíveis, você
-          decide quais 4 enviar; reenvio no mesmo tema só quando o corretor liberar.
+          Escolha cargo, modalidade e tema dentro da sua cota de correções. Reenvio no mesmo tema só
+          quando a equipe liberar.
         </p>
       </div>
 

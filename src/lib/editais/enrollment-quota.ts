@@ -4,11 +4,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const MIN_ADMIN_CORRECTION_QUOTA = 1;
 /** Cota mínima em mapeamento Kiwify (mentoria só conteúdo). */
 export const MIN_KIWIFY_CORRECTION_QUOTA = 0;
-export const MAX_CORRECTION_QUOTA = 4;
+export const MAX_CORRECTION_QUOTA = 99;
 /** Teto na inscrição quando o admin ajusta manualmente (alunos que já esgotaram o plano). */
-export const MAX_ADMIN_ENROLLMENT_CORRECTION_QUOTA = 99;
+export const MAX_ADMIN_ENROLLMENT_CORRECTION_QUOTA = MAX_CORRECTION_QUOTA;
 
-/** Valor armazenado na inscrição ou exibido ao membro (0–4). */
+/** Valor armazenado na inscrição ou exibido ao membro (0–99). */
 export function normalizeCorrectionQuota(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
@@ -28,7 +28,7 @@ export function normalizeEnrollmentCorrectionQuota(value: unknown): number {
   );
 }
 
-/** Inscrição manual pelo admin (1–4). */
+/** Inscrição manual pelo admin (1–99). */
 export function normalizeAdminEnrollmentQuota(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return MIN_ADMIN_CORRECTION_QUOTA;
@@ -38,7 +38,7 @@ export function normalizeAdminEnrollmentQuota(value: unknown): number {
   );
 }
 
-/** Mapeamento de produto Kiwify (0–4). */
+/** Mapeamento de produto Kiwify (0–99). */
 export function normalizeKiwifyMappingQuota(value: unknown): number {
   return normalizeCorrectionQuota(value);
 }

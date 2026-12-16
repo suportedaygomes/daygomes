@@ -39,7 +39,7 @@ export function MemberCorrectionQuotaPanel({
           <strong className="text-amber-100">nenhuma correção</strong> no momento.
         </p>
         <p className="mt-2 text-sm text-muted">
-          Para enviar redações para correção, adquira um pacote de 1 a 4 correções na Kiwify
+          Para enviar redações para correção, adquira um pacote de correções na Kiwify
           (produto vinculado a esta mentoria).
         </p>
       </div>

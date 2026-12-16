@@ -21,7 +21,7 @@ function enrollmentWriteErrorMessage(error: { code?: string; message?: string })
     return "Este membro já está vinculado a esta mentoria.";
   }
   if (error.code === "23514") {
-    return "A quantidade de correções precisa estar entre 1 e 4.";
+    return "A quantidade de correções precisa estar entre 1 e 99.";
   }
   if (error.code === "23503") {
     return "Membro ou edital inválido.";
