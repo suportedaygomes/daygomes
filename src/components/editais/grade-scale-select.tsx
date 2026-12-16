@@ -37,9 +37,17 @@ export function GradeScaleSelect({ value, onChange, id }: Props) {
   }, [scale]);
 
   const baseId = id ?? "grade-scale";
+  const customRadioId = `${baseId}-custom-radio`;
+  const customMaxInputId = `${baseId}-custom-max`;
 
   function selectCustom() {
     onChange(clampScale(customMax));
+  }
+
+  function activateCustomIfNeeded() {
+    if (!customActive) {
+      selectCustom();
+    }
   }
 
   return (
@@ -75,16 +83,19 @@ export function GradeScaleSelect({ value, onChange, id }: Props) {
           );
         })}
 
-        <label
-          htmlFor={`${baseId}-custom-max`}
-          className={`flex min-w-[12rem] cursor-pointer flex-col gap-2 rounded-xl border px-4 py-3 text-sm transition ${
+        <div
+          className={`flex min-w-[12rem] flex-col gap-2 rounded-xl border px-4 py-3 text-sm transition ${
             customActive
               ? "border-purple/50 bg-purple/10"
               : "border-white/10 hover:border-white/20"
           }`}
         >
-          <span className="flex items-center gap-2">
+          <label
+            htmlFor={customRadioId}
+            className="flex cursor-pointer items-center gap-2"
+          >
             <input
+              id={customRadioId}
               type="radio"
               name={baseId}
               className="sr-only"
@@ -92,36 +103,35 @@ export function GradeScaleSelect({ value, onChange, id }: Props) {
               onChange={selectCustom}
             />
             <span className="font-semibold">Outro máximo</span>
-          </span>
+          </label>
           <span className="flex items-center gap-2 font-normal text-muted">
             0 a
             <input
-              id={`${baseId}-custom-max`}
+              id={customMaxInputId}
               type="number"
               className="field-input w-24 tabular-nums"
               min={MIN_GRADE_SCALE_MAX}
               max={MAX_GRADE_SCALE_MAX}
               step={1}
               value={customMax}
-              disabled={!customActive}
-              onFocus={selectCustom}
+              aria-label="Nota máxima personalizada"
+              onPointerDown={activateCustomIfNeeded}
+              onFocus={activateCustomIfNeeded}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") return;
                 const next = clampScale(Number(raw));
                 setCustomMax(next);
-                if (customActive || !isGradeScalePreset(scale)) {
-                  onChange(next);
-                }
+                onChange(next);
               }}
               onBlur={() => {
                 const next = clampScale(customMax);
                 setCustomMax(next);
-                if (customActive) onChange(next);
+                onChange(next);
               }}
             />
           </span>
-        </label>
+        </div>
       </div>
       <p className="text-xs text-muted">
         Use um atalho (10, 100 ou 1000) ou informe outro teto entre {MIN_GRADE_SCALE_MAX} e{" "}
