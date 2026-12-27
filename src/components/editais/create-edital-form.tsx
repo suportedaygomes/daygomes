@@ -4,10 +4,8 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createEdital } from "@/app/actions/editais";
 import { EvaluationRubricEditor } from "@/components/editais/evaluation-rubric-editor";
-import { SubmissionPeriodPerCargoHints } from "@/components/editais/submission-period-per-cargo-hints";
 import { emptyEvaluationRubric } from "@/lib/editais/evaluation-rubric";
 import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
-import { DEFAULT_SUBMISSION_PERIOD_DAYS } from "@/lib/editais/member-phase-deadline";
 import { CargoActivityPhasesFields } from "@/components/editais/cargo-activity-phases-fields";
 import { CorrectionQuotaSelect } from "@/components/editais/correction-quota-select";
 import type { CargoInput, PhaseInput } from "@/lib/editais/types";
@@ -34,9 +32,7 @@ const emptyCargo = (): CargoInput => ({
 export function CreateEditalForm() {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [submissionPeriodDays, setSubmissionPeriodDays] = useState(
-    DEFAULT_SUBMISSION_PERIOD_DAYS,
-  );
+  const [submissionValidUntil, setSubmissionValidUntil] = useState("");
   const [defaultCorrectionQuota, setDefaultCorrectionQuota] = useState(4);
   const [cargos, setCargos] = useState<CargoInput[]>([emptyCargo()]);
   const [attachmentDrafts, setAttachmentDrafts] = useState<AttachmentDraft[]>([]);
@@ -62,7 +58,7 @@ export function CreateEditalForm() {
     try {
       const result = await createEdital({
         title,
-        submissionPeriodDays,
+        submissionValidUntil,
         defaultCorrectionQuota,
         cargos,
         evaluationRubric,
@@ -140,33 +136,20 @@ export function CreateEditalForm() {
         />
       </label>
 
-      <div className="flex max-w-2xl flex-col gap-2 text-sm font-medium">
-        <label className="flex flex-col gap-2">
-          Prazo para envio (dias)
-          <input
-            type="number"
-            min={1}
-            max={365}
-            className="field-input max-w-xs"
-            value={submissionPeriodDays}
-            onChange={(event) => setSubmissionPeriodDays(Number(event.target.value))}
-            required
-          />
-        </label>
-        <p className="text-xs font-normal text-muted">
-          Total por aluno após compra ou vínculo. O valor abaixo é dividido entre os temas de cada
-          cargo quando o tema é liberado.
-        </p>
-        <SubmissionPeriodPerCargoHints
-          submissionPeriodDays={submissionPeriodDays}
-          cargos={cargos.map((cargo) => ({
-            name: cargo.name,
-            phaseCount:
-              (cargo.offersDissertativa ? cargo.phasesDissertativa.length : 0) +
-              (cargo.offersEstudoCaso ? cargo.phasesEstudoCaso.length : 0),
-          }))}
+      <label className="flex max-w-md flex-col gap-2 text-sm font-medium">
+        Validade para envio das atividades
+        <input
+          type="date"
+          className="field-input max-w-xs"
+          value={submissionValidUntil}
+          onChange={(event) => setSubmissionValidUntil(event.target.value)}
+          required
         />
-      </div>
+        <span className="text-xs font-normal text-muted">
+          Após a compra ou vínculo, o aluno pode enviar correções em qualquer tema até esta data
+          (último dia incluso, horário de Brasília).
+        </span>
+      </label>
 
       <CorrectionQuotaSelect
         variant="edital-default"

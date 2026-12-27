@@ -18,7 +18,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { editalId } = await context.params;
     const body = (await request.json().catch(() => null)) as {
       title?: string;
-      submissionPeriodDays?: number;
+      submissionValidUntil?: string;
       defaultCorrectionQuota?: number;
       cargos?: CargoEditInput[];
     } | null;
@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const result = await updateEditalCore(adminResult.admin, {
       editalId,
       title: body.title,
-      submissionPeriodDays: Number(body.submissionPeriodDays),
+      submissionValidUntil: String(body.submissionValidUntil ?? ""),
       defaultCorrectionQuota: Number(body.defaultCorrectionQuota),
       cargos: body.cargos,
     });

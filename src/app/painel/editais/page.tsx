@@ -18,9 +18,12 @@ import {
 } from "@/lib/editais/grade-scale";
 import { parseSubmissionGrade } from "@/lib/editais/grades";
 import {
-  normalizeSubmissionPeriodDays,
-  resolveMemberPhaseDeadlineAt,
-} from "@/lib/editais/member-phase-deadline";
+  formatSubmissionValidUntilLabel,
+  parseSubmissionValidUntilFromDb,
+  resolveMemberSubmissionDeadlineAt,
+  type MemberSubmissionDeadlineContext,
+} from "@/lib/editais/edital-submission-validity";
+import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +39,7 @@ export default async function MembroEditaisPage() {
   const { data: enrollments } = await supabase
     .from("member_edital_enrollments")
     .select(
-      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, grade_scale_max, evaluation_rubric)",
+      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
     )
     .eq("member_id", user.id);
 
@@ -91,6 +94,12 @@ export default async function MembroEditaisPage() {
     );
 
     const submissionPeriodDays = normalizeSubmissionPeriodDays(edital?.submission_period_days);
+    const submissionValidUntil = parseSubmissionValidUntilFromDb(
+      edital?.submission_valid_until,
+    );
+    const submissionValidUntilLabel = submissionValidUntil
+      ? formatSubmissionValidUntilLabel(submissionValidUntil)
+      : null;
     const correctionQuota = normalizeEnrollmentCorrectionQuota(enrollment.correction_quota);
     const chargedResubmits = await countEnrollmentChargedResubmitsUsed(enrollment.id);
     const correctionsUsed = (submissions?.length ?? 0) + chargedResubmits;
@@ -123,18 +132,22 @@ export default async function MembroEditaisPage() {
             const quotaBlocksNewUpload =
               !submission && remaining <= 0 && !correction?.allow_resubmit;
 
+            const submissionDeadline: MemberSubmissionDeadlineContext = {
+              submissionValidUntil,
+              enrolledAt: enrollment.created_at,
+              phaseNumber: phase.phase_number,
+              submissionPeriodDays,
+              phasesInCargo: phasesInTrack,
+              legacyDeadlineAt: phase.deadline_at,
+            };
+
             return {
               id: phase.id,
               phaseNumber: phase.phase_number,
               title: phase.title,
               description: phase.description,
-              deadlineAt: resolveMemberPhaseDeadlineAt({
-                enrolledAt: enrollment.created_at,
-                phaseNumber: phase.phase_number,
-                submissionPeriodDays,
-                phasesInCargo: phasesInTrack,
-                legacyDeadlineAt: phase.deadline_at,
-              }),
+              deadlineAt: resolveMemberSubmissionDeadlineAt(submissionDeadline),
+              submissionDeadline,
               submissionId: submission?.id ?? null,
               submissionStatus: submission?.status ?? null,
               allowResubmit: correction?.allow_resubmit ?? false,
@@ -175,6 +188,7 @@ export default async function MembroEditaisPage() {
       id: enrollment.id,
       editalId: enrollment.edital_id,
       editalTitle: edital?.title ?? "Edital",
+      submissionValidUntilLabel,
       gradeScaleMax: parseGradeScaleMax(edital?.grade_scale_max),
       gradeScaleHints,
       correctionQuota,

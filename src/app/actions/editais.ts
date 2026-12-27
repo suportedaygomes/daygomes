@@ -9,7 +9,8 @@ import {
 } from "@/lib/editais/evaluation-rubric";
 import { phasesForCreateCargo, validateCreateCargo } from "@/lib/editais/cargo-phases";
 import { normalizeKiwifyMappingQuota } from "@/lib/editais/enrollment-quota";
-import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
+import { parseSubmissionValidUntilInput } from "@/lib/editais/edital-submission-validity";
+import { DEFAULT_SUBMISSION_PERIOD_DAYS } from "@/lib/editais/member-phase-deadline";
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { sanitizePhaseDescriptionHtmlServer } from "@/lib/rich-text/sanitize-phase-description-server";
 import type { CreateEditalInput, PhaseInput } from "@/lib/editais/types";
@@ -105,7 +106,10 @@ export async function createEdital(input: CreateEditalInput) {
         ? { ...rubricResult.value, finalGradeMax: gradeScaleMax }
         : null;
 
-    const submissionPeriodDays = normalizeSubmissionPeriodDays(input.submissionPeriodDays);
+    const validUntilCheck = parseSubmissionValidUntilInput(input.submissionValidUntil);
+    if (!validUntilCheck.ok) {
+      return { ok: false, message: validUntilCheck.message };
+    }
     const defaultCorrectionQuota = normalizeKiwifyMappingQuota(input.defaultCorrectionQuota);
 
     const supabase = await createClient();
@@ -114,7 +118,8 @@ export async function createEdital(input: CreateEditalInput) {
       .from("editais")
       .insert({
         title,
-        submission_period_days: submissionPeriodDays,
+        submission_period_days: DEFAULT_SUBMISSION_PERIOD_DAYS,
+        submission_valid_until: validUntilCheck.value,
         default_correction_quota: defaultCorrectionQuota,
         evaluation_rubric: evaluationRubric,
         grade_scale_max: gradeScaleMax,

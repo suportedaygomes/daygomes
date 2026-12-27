@@ -1,7 +1,11 @@
-import { isMemberPhaseDeadlineExpired } from "@/lib/editais/member-phase-deadline";
+import {
+  isMemberSubmissionDeadlineExpired,
+  type MemberSubmissionDeadlineContext,
+} from "@/lib/editais/edital-submission-validity";
 
 export type MemberPhaseStatusInput = {
   deadlineAt: string;
+  submissionDeadline?: MemberSubmissionDeadlineContext;
   submissionStatus: "enviado" | "em_correcao" | "corrigido" | null;
   allowResubmit: boolean;
   quotaBlocksNewUpload: boolean;
@@ -25,7 +29,9 @@ export const MEMBER_PHASE_BUCKET_LABEL: Record<MemberPhaseBucket, string> = {
 };
 
 export function classifyMemberPhase(phase: MemberPhaseStatusInput): MemberPhaseBucket {
-  const expired = isMemberPhaseDeadlineExpired(phase.deadlineAt);
+  const expired = phase.submissionDeadline
+    ? isMemberSubmissionDeadlineExpired(phase.submissionDeadline)
+    : new Date(phase.deadlineAt).getTime() < Date.now();
 
   if (phase.submissionStatus === "enviado" || phase.submissionStatus === "em_correcao") {
     return "awaiting";

@@ -6,7 +6,7 @@ import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import { parseEvaluationRubric } from "@/lib/editais/evaluation-rubric";
 import { formatEditalDefaultCorrectionQuota } from "@/components/editais/correction-quota-select";
 import { normalizeCorrectionQuota } from "@/lib/editais/enrollment-quota";
-import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
+import { parseSubmissionValidUntilFromDb } from "@/lib/editais/edital-submission-validity";
 import { EditalEnrollmentsList } from "@/components/editais/edital-enrollments-list";
 import { EnrollMemberForm } from "@/components/editais/enroll-member-form";
 import { loadEditalAdminDraft } from "@/lib/editais/edital-admin-draft-server";
@@ -27,7 +27,7 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
   const { data: edital } = await supabase
     .from("editais")
     .select(
-      "id, title, evaluation_rubric, grade_scale_max, submission_period_days, default_correction_quota, updated_at",
+      "id, title, evaluation_rubric, grade_scale_max, submission_valid_until, default_correction_quota, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -97,8 +97,8 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
         publishedRevision={edital.updated_at}
         adminDraft={adminDraft}
         initialTitle={edital.title}
-        initialSubmissionPeriodDays={normalizeSubmissionPeriodDays(
-          edital.submission_period_days,
+        initialSubmissionValidUntil={parseSubmissionValidUntilFromDb(
+          edital.submission_valid_until,
         )}
         initialDefaultCorrectionQuota={normalizeCorrectionQuota(
           edital.default_correction_quota,

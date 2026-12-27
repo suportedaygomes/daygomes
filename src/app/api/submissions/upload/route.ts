@@ -11,11 +11,8 @@ import {
   correctionsRemaining,
   countEnrollmentCorrectionQuotaUsed,
 } from "@/lib/editais/enrollment-quota";
-import {
-  isMemberPhaseDeadlineExpired,
-  normalizeSubmissionPeriodDays,
-  resolveMemberPhaseDeadlineAt,
-} from "@/lib/editais/member-phase-deadline";
+import { isMemberSubmissionDeadlineExpired } from "@/lib/editais/edital-submission-validity";
+import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,7 +39,7 @@ export async function POST(request: Request) {
 
   const { data: enrollment } = await supabase
     .from("member_edital_enrollments")
-    .select("id, member_id, edital_id, correction_quota, created_at, editais(submission_period_days)")
+    .select("id, member_id, edital_id, correction_quota, created_at, editais(submission_period_days, submission_valid_until)")
     .eq("id", enrollmentId)
     .eq("member_id", user.id)
     .maybeSingle();
@@ -81,16 +78,20 @@ export async function POST(request: Request) {
     : enrollment.editais;
   const submissionPeriodDays = normalizeSubmissionPeriodDays(editalRow?.submission_period_days);
 
-  const deadlineAt = resolveMemberPhaseDeadlineAt({
-    enrolledAt: enrollment.created_at,
-    phaseNumber: phase.phase_number,
-    submissionPeriodDays,
-    phasesInCargo: phasesInTrack ?? 0,
-    legacyDeadlineAt: phase.deadline_at,
-  });
-
-  if (isMemberPhaseDeadlineExpired(deadlineAt)) {
-    return NextResponse.json({ error: "O prazo deste tema já encerrou." }, { status: 400 });
+  if (
+    isMemberSubmissionDeadlineExpired({
+      submissionValidUntil: editalRow?.submission_valid_until,
+      enrolledAt: enrollment.created_at,
+      phaseNumber: phase.phase_number,
+      submissionPeriodDays,
+      phasesInCargo: phasesInTrack ?? 0,
+      legacyDeadlineAt: phase.deadline_at,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "A validade desta mentoria para envio de atividades já encerrou." },
+      { status: 400 },
+    );
   }
 
   const { data: existing } = await supabase

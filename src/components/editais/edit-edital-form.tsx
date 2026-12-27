@@ -6,7 +6,7 @@ import { CargoActivityPhasesFields } from "@/components/editais/cargo-activity-p
 import { CorrectionQuotaSelect } from "@/components/editais/correction-quota-select";
 import { EditalDraftStatusBanner } from "@/components/editais/edital-draft-status-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { SubmissionPeriodPerCargoHints } from "@/components/editais/submission-period-per-cargo-hints";
+import { formatSubmissionValidUntilForInput } from "@/lib/editais/edital-submission-validity";
 import {
   clearEditalAdminDraftSectionClient,
   migrateLocalEditalDraftToServer,
@@ -38,7 +38,7 @@ type Props = {
   publishedRevision: string;
   adminDraft: EditalAdminDraftView | null;
   initialTitle: string;
-  initialSubmissionPeriodDays: number;
+  initialSubmissionValidUntil: string | null;
   initialDefaultCorrectionQuota: number;
   initialCargos: InitialCargo[];
 };
@@ -76,13 +76,13 @@ function mapInitialCargos(cargos: InitialCargo[]): CargoEditInput[] {
 
 function buildPublishedSnapshot(
   title: string,
-  submissionPeriodDays: number,
+  submissionValidUntil: string | null,
   defaultCorrectionQuota: number,
   initialCargos: InitialCargo[],
 ): EditalEditFormSnapshot {
   return {
     title,
-    submissionPeriodDays,
+    submissionValidUntil: formatSubmissionValidUntilForInput(submissionValidUntil),
     defaultCorrectionQuota,
     cargos: mapInitialCargos(initialCargos),
   };
@@ -104,7 +104,7 @@ function setPhasesForKind(
 function applySnapshot(snapshot: EditalEditFormSnapshot) {
   return {
     title: snapshot.title,
-    submissionPeriodDays: snapshot.submissionPeriodDays,
+    submissionValidUntil: snapshot.submissionValidUntil,
     defaultCorrectionQuota: snapshot.defaultCorrectionQuota,
     cargos: snapshot.cargos,
   };
@@ -115,7 +115,7 @@ export function EditEditalForm({
   publishedRevision,
   adminDraft,
   initialTitle,
-  initialSubmissionPeriodDays,
+  initialSubmissionValidUntil,
   initialDefaultCorrectionQuota,
   initialCargos,
 }: Props) {
@@ -124,20 +124,22 @@ export function EditEditalForm({
     () =>
       buildPublishedSnapshot(
         initialTitle,
-        initialSubmissionPeriodDays,
+        initialSubmissionValidUntil,
         initialDefaultCorrectionQuota,
         initialCargos,
       ),
     [
       initialTitle,
-      initialSubmissionPeriodDays,
+      initialSubmissionValidUntil,
       initialDefaultCorrectionQuota,
       initialCargos,
     ],
   );
 
   const [title, setTitle] = useState(published.title);
-  const [submissionPeriodDays, setSubmissionPeriodDays] = useState(published.submissionPeriodDays);
+  const [submissionValidUntil, setSubmissionValidUntil] = useState(
+    published.submissionValidUntil,
+  );
   const [defaultCorrectionQuota, setDefaultCorrectionQuota] = useState(
     published.defaultCorrectionQuota,
   );
@@ -156,18 +158,18 @@ export function EditEditalForm({
   const currentSnapshot = useMemo(
     (): EditalEditFormSnapshot => ({
       title,
-      submissionPeriodDays,
+      submissionValidUntil,
       defaultCorrectionQuota,
       cargos,
     }),
-    [title, submissionPeriodDays, defaultCorrectionQuota, cargos],
+    [title, submissionValidUntil, defaultCorrectionQuota, cargos],
   );
 
   const hasUnpublishedChanges = hasEditalEditDraftChanges(published, currentSnapshot);
 
   const resetToPublished = useCallback(() => {
     setTitle(published.title);
-    setSubmissionPeriodDays(published.submissionPeriodDays);
+    setSubmissionValidUntil(published.submissionValidUntil);
     setDefaultCorrectionQuota(published.defaultCorrectionQuota);
     setCargos(published.cargos);
     setDraftSavedAt(null);
@@ -199,7 +201,7 @@ export function EditEditalForm({
 
     const applied = applySnapshot(structure);
     setTitle(applied.title);
-    setSubmissionPeriodDays(applied.submissionPeriodDays);
+    setSubmissionValidUntil(applied.submissionValidUntil);
     setDefaultCorrectionQuota(applied.defaultCorrectionQuota);
     setCargos(applied.cargos);
     setDraftSavedAt(adminDraft?.updatedAt ?? null);
@@ -213,7 +215,7 @@ export function EditEditalForm({
 
     const applied = applySnapshot(published);
     setTitle(applied.title);
-    setSubmissionPeriodDays(applied.submissionPeriodDays);
+    setSubmissionValidUntil(applied.submissionValidUntil);
     setDefaultCorrectionQuota(applied.defaultCorrectionQuota);
     setCargos(applied.cargos);
   }, [draftRevisionMismatch, published, publishedRevision]);
@@ -239,7 +241,7 @@ export function EditEditalForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          submissionPeriodDays,
+          submissionValidUntil,
           defaultCorrectionQuota,
           cargos,
         }),
@@ -309,31 +311,20 @@ export function EditEditalForm({
         />
       </label>
 
-      <div className="flex max-w-2xl flex-col gap-2 text-sm font-medium">
-        <label className="flex flex-col gap-2">
-          Prazo para envio (dias)
-          <input
-            type="number"
-            min={1}
-            max={365}
-            className="field-input max-w-xs"
-            value={submissionPeriodDays}
-            onChange={(event) => setSubmissionPeriodDays(Number(event.target.value))}
-            required
-          />
-        </label>
-        <p className="text-xs font-normal text-muted">
-          Total por aluno. Atualiza a estimativa por cargo conforme você altera temas ou o número de
-          dias.
-        </p>
-        <SubmissionPeriodPerCargoHints
-          submissionPeriodDays={submissionPeriodDays}
-          cargos={cargos.map((cargo) => ({
-            name: cargo.name,
-            phaseCount: cargo.phases.length,
-          }))}
+      <label className="flex max-w-md flex-col gap-2 text-sm font-medium">
+        Validade para envio das atividades
+        <input
+          type="date"
+          className="field-input max-w-xs"
+          value={submissionValidUntil}
+          onChange={(event) => setSubmissionValidUntil(event.target.value)}
+          required
         />
-      </div>
+        <span className="text-xs font-normal text-muted">
+          Alunos inscritos podem enviar correções em qualquer tema até esta data (último dia
+          incluso, horário de Brasília).
+        </span>
+      </label>
 
       <CorrectionQuotaSelect
         variant="edital-default"

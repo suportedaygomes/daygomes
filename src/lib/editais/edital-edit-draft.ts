@@ -2,7 +2,7 @@ import type { CargoEditInput } from "@/lib/editais/types";
 
 export type EditalEditFormSnapshot = {
   title: string;
-  submissionPeriodDays: number;
+  submissionValidUntil: string;
   defaultCorrectionQuota: number;
   cargos: CargoEditInput[];
 };

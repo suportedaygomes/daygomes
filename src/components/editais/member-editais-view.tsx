@@ -17,6 +17,7 @@ import {
   type EditalGradeScaleMax,
   type GradeScaleDisplayHints,
 } from "@/lib/editais/grade-scale";
+import type { MemberSubmissionDeadlineContext } from "@/lib/editais/edital-submission-validity";
 import { themeLabel } from "@/lib/editais/theme-label";
 
 export type MemberPhaseView = {
@@ -25,6 +26,7 @@ export type MemberPhaseView = {
   title: string;
   description: string;
   deadlineAt: string;
+  submissionDeadline?: MemberSubmissionDeadlineContext;
   submissionId: string | null;
   submissionStatus: "enviado" | "em_correcao" | "corrigido" | null;
   allowResubmit: boolean;
@@ -50,6 +52,7 @@ export type MemberEnrollmentView = {
   id: string;
   editalId: string;
   editalTitle: string;
+  submissionValidUntilLabel: string | null;
   gradeScaleMax: EditalGradeScaleMax;
   gradeScaleHints: GradeScaleDisplayHints;
   correctionQuota: number;
@@ -196,6 +199,13 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
     <section className="flex flex-col gap-6">
       <header className="panel-card flex flex-col gap-4">
         <h2 className="text-2xl font-semibold">{enrollment.editalTitle}</h2>
+        {enrollment.submissionValidUntilLabel ? (
+          <p className="text-sm text-muted">
+            Envio de atividades até{" "}
+            <strong className="text-foreground">{enrollment.submissionValidUntilLabel}</strong>{" "}
+            (validade da mentoria).
+          </p>
+        ) : null}
         <MemberCorrectionQuotaPanel
           correctionQuota={enrollment.correctionQuota}
           correctionsUsed={enrollment.correctionsUsed}
@@ -271,6 +281,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                   title={phase.title}
                   description={phase.description}
                   deadlineAt={phase.deadlineAt}
+                  submissionDeadline={phase.submissionDeadline}
                   submissionStatus={phase.submissionStatus}
                   submissionId={phase.submissionId}
                   allowResubmit={phase.allowResubmit}
@@ -408,6 +419,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                   title={pickerPhase.title}
                   description={pickerPhase.description}
                   deadlineAt={pickerPhase.deadlineAt}
+                  submissionDeadline={pickerPhase.submissionDeadline}
                   submissionStatus={pickerPhase.submissionStatus}
                   submissionId={pickerPhase.submissionId}
                   allowResubmit={pickerPhase.allowResubmit}
@@ -428,6 +440,7 @@ function EnrollmentWorkspace({ enrollment }: { enrollment: MemberEnrollmentView 
                     title={phase.title}
                     description={phase.description}
                     deadlineAt={phase.deadlineAt}
+                    submissionDeadline={phase.submissionDeadline}
                     submissionStatus={phase.submissionStatus}
                     submissionId={phase.submissionId}
                     allowResubmit={phase.allowResubmit}

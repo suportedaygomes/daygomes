@@ -30,14 +30,14 @@ export type CargoEditInput = {
 export type UpdateEditalInput = {
   editalId: string;
   title: string;
-  submissionPeriodDays: number;
+  submissionValidUntil: string;
   defaultCorrectionQuota: number;
   cargos: CargoEditInput[];
 };
 
 export type CreateEditalInput = {
   title: string;
-  submissionPeriodDays: number;
+  submissionValidUntil: string;
   defaultCorrectionQuota: number;
   cargos: CargoInput[];
   evaluationRubric?: EditalEvaluationRubric | null;

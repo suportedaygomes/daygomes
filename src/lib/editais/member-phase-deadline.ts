@@ -5,7 +5,7 @@ const MS_PER_DAY = 86_400_000;
  * Volte para `false` quando o novo modelo de prazos estiver pronto.
  * (Opcional: `NEXT_PUBLIC_DISABLE_MEMBER_SUBMISSION_DEADLINES=true` no ambiente.)
  */
-export const MEMBER_SUBMISSION_DEADLINES_TEMPORARILY_DISABLED = true;
+export const MEMBER_SUBMISSION_DEADLINES_TEMPORARILY_DISABLED = false;
 
 export function memberSubmissionDeadlinesEnforced(): boolean {
   if (MEMBER_SUBMISSION_DEADLINES_TEMPORARILY_DISABLED) return false;

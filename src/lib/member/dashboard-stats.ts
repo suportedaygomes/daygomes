@@ -11,10 +11,11 @@ import {
   isSubmittedForCorrection,
 } from "@/lib/editais/correction-finalized";
 import {
-  normalizeSubmissionPeriodDays,
-  resolveMemberPhaseDeadlineAt,
-  memberSubmissionDeadlinesEnforced,
-} from "@/lib/editais/member-phase-deadline";
+  isMemberSubmissionDeadlineExpired,
+  parseSubmissionValidUntilFromDb,
+  resolveMemberSubmissionDeadlineAt,
+} from "@/lib/editais/edital-submission-validity";
+import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import {
   daysUntilDeadline,
   memberNeedsPhaseSubmission,
@@ -86,7 +87,7 @@ export async function getMemberDashboardStats(
   const { data: enrollments } = await admin
     .from("member_edital_enrollments")
     .select(
-      "id, edital_id, created_at, editais(title, submission_period_days, grade_scale_max, evaluation_rubric)",
+      "id, edital_id, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
     )
     .eq("member_id", memberId);
 
@@ -150,6 +151,9 @@ export async function getMemberDashboardStats(
     );
 
     const submissionPeriodDays = normalizeSubmissionPeriodDays(edital?.submission_period_days);
+    const submissionValidUntil = parseSubmissionValidUntilFromDb(
+      edital?.submission_valid_until,
+    );
 
     let enrollmentSubmissions = 0;
     const pendingTrackKeys = new Set<string>();
@@ -161,16 +165,17 @@ export async function getMemberDashboardStats(
     for (const phase of phases ?? []) {
       const trackKey = `${phase.cargo_id}:${phase.activity_kind}`;
       const phasesInTrack = phasesInTrackByKey.get(trackKey) ?? 1;
-      const phaseDeadlineAt = resolveMemberPhaseDeadlineAt({
+      const submissionDeadline = {
+        submissionValidUntil,
         enrolledAt: enrollment.created_at,
         phaseNumber: phase.phase_number,
         submissionPeriodDays,
         phasesInCargo: phasesInTrack,
         legacyDeadlineAt: phase.deadline_at,
-      });
+      };
+      const phaseDeadlineAt = resolveMemberSubmissionDeadlineAt(submissionDeadline);
+      const isOpen = !isMemberSubmissionDeadlineExpired(submissionDeadline);
       const deadlineMs = new Date(phaseDeadlineAt).getTime();
-      const isOpen =
-        !memberSubmissionDeadlinesEnforced() || deadlineMs > now;
 
       const submission = submissionByPhase.get(phase.id);
       const correction = submission

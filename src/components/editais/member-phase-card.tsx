@@ -10,7 +10,11 @@ import {
   type EditalGradeScaleMax,
   type GradeScaleDisplayHints,
 } from "@/lib/editais/grade-scale";
-import { isMemberPhaseDeadlineExpired } from "@/lib/editais/member-phase-deadline";
+import {
+  formatSubmissionValidUntilLabel,
+  isMemberSubmissionDeadlineExpired,
+  type MemberSubmissionDeadlineContext,
+} from "@/lib/editais/edital-submission-validity";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { compressImageFileForUpload } from "@/lib/files/client-compress-image";
 import {
@@ -27,6 +31,7 @@ type MemberPhaseCardProps = {
   title: string;
   description: string;
   deadlineAt: string;
+  submissionDeadline?: MemberSubmissionDeadlineContext;
   submissionStatus: SubmissionStatus;
   submissionId: string | null;
   allowResubmit: boolean;
@@ -50,6 +55,7 @@ export function MemberPhaseCard({
   title,
   description,
   deadlineAt,
+  submissionDeadline,
   submissionStatus,
   submissionId,
   allowResubmit,
@@ -68,7 +74,12 @@ export function MemberPhaseCard({
   const [pending, setPending] = useState(false);
 
   const deadline = new Date(deadlineAt);
-  const expired = isMemberPhaseDeadlineExpired(deadlineAt);
+  const expired = submissionDeadline
+    ? isMemberSubmissionDeadlineExpired(submissionDeadline)
+    : deadline.getTime() < Date.now();
+  const validityLabel = submissionDeadline?.submissionValidUntil
+    ? formatSubmissionValidUntilLabel(submissionDeadline.submissionValidUntil)
+    : null;
   const awaitingCorrection =
     submissionStatus === "enviado" || submissionStatus === "em_correcao";
   const canUpload =
@@ -155,6 +166,7 @@ export function MemberPhaseCard({
 
   const phaseForBadge = {
     deadlineAt,
+    submissionDeadline,
     submissionStatus,
     allowResubmit,
     quotaBlocksNewUpload,
@@ -176,7 +188,9 @@ export function MemberPhaseCard({
           {trackLabel ? <p className="text-xs text-muted">{trackLabel}</p> : null}
         </div>
         <p className="text-xs text-muted">
-          Prazo: {deadline.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+          {validityLabel
+            ? `Validade: ${validityLabel}`
+            : `Prazo: ${deadline.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`}
         </p>
       </div>
       <h3 className="text-lg font-semibold">{title}</h3>

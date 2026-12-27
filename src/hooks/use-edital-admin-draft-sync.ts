@@ -65,7 +65,7 @@ export async function migrateLocalEditalDraftToServer(
     if (!raw) return;
     const parsed = JSON.parse(raw) as {
       title?: string;
-      submissionPeriodDays?: number;
+      submissionValidUntil?: string;
       defaultCorrectionQuota?: number;
       cargos?: unknown;
     };
@@ -78,7 +78,7 @@ export async function migrateLocalEditalDraftToServer(
         publishedRevision,
         structure: {
           title: parsed.title ?? "",
-          submissionPeriodDays: parsed.submissionPeriodDays ?? 30,
+          submissionValidUntil: parsed.submissionValidUntil ?? "",
           defaultCorrectionQuota: parsed.defaultCorrectionQuota ?? 4,
           cargos: parsed.cargos,
         },

@@ -2,9 +2,10 @@ import "server-only";
 
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import {
-  normalizeSubmissionPeriodDays,
-  resolveMemberPhaseDeadlineAt,
-} from "@/lib/editais/member-phase-deadline";
+  parseSubmissionValidUntilFromDb,
+  resolveMemberSubmissionDeadlineAt,
+} from "@/lib/editais/edital-submission-validity";
+import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { countPhasesInTrack } from "@/lib/editais/phase-track-count";
 import { memberNeedsPhaseSubmission } from "@/lib/editais/phase-submission-pending";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,8 +38,16 @@ type AccessRow = {
     edital_cargos: {
       name: string;
       editais:
-        | { title: string; submission_period_days: number | null }
-        | { title: string; submission_period_days: number | null }[]
+        | {
+            title: string;
+            submission_period_days: number | null;
+            submission_valid_until: string | null;
+          }
+        | {
+            title: string;
+            submission_period_days: number | null;
+            submission_valid_until: string | null;
+          }[]
         | null;
     } | null;
   } | null;
@@ -80,7 +89,7 @@ export async function loadMissedDeadlineRows(): Promise<MissedDeadlineRow[]> {
         cargo_id,
         edital_cargos (
           name,
-          editais ( title, submission_period_days )
+          editais ( title, submission_period_days, submission_valid_until )
         )
       )
     `,
@@ -132,7 +141,10 @@ export async function loadMissedDeadlineRows(): Promise<MissedDeadlineRow[]> {
       phasesInTrackCache,
     );
 
-    const phaseDeadlineAt = resolveMemberPhaseDeadlineAt({
+    const phaseDeadlineAt = resolveMemberSubmissionDeadlineAt({
+      submissionValidUntil: parseSubmissionValidUntilFromDb(
+        edital?.submission_valid_until,
+      ),
       enrolledAt: enrollment.created_at,
       phaseNumber: phase.phase_number,
       submissionPeriodDays: normalizeSubmissionPeriodDays(edital?.submission_period_days),

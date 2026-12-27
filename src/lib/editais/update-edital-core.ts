@@ -2,8 +2,8 @@ import "server-only";
 
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { validateEditCargo } from "@/lib/editais/cargo-phases";
+import { parseSubmissionValidUntilInput } from "@/lib/editais/edital-submission-validity";
 import { normalizeKiwifyMappingQuota } from "@/lib/editais/enrollment-quota";
-import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import type { CargoEditInput, UpdateEditalInput } from "@/lib/editais/types";
 import { syncMemberPhaseAccessForEdital } from "@/lib/editais/sync-member-phase-access";
 import { sanitizePhaseDescriptionHtmlServer } from "@/lib/rich-text/sanitize-phase-description-server";
@@ -69,14 +69,17 @@ export async function updateEditalCore(
     return { ok: false, message: "Edital não encontrado." };
   }
 
-  const submissionPeriodDays = normalizeSubmissionPeriodDays(input.submissionPeriodDays);
+  const validUntilCheck = parseSubmissionValidUntilInput(input.submissionValidUntil);
+  if (!validUntilCheck.ok) {
+    return { ok: false, message: validUntilCheck.message };
+  }
   const defaultCorrectionQuota = normalizeKiwifyMappingQuota(input.defaultCorrectionQuota);
 
   const { error: titleError } = await admin
     .from("editais")
     .update({
       title,
-      submission_period_days: submissionPeriodDays,
+      submission_valid_until: validUntilCheck.value,
       default_correction_quota: defaultCorrectionQuota,
       updated_at: new Date().toISOString(),
     })
