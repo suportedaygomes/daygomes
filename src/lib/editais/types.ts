@@ -1,7 +1,9 @@
 import type { ActivityKind } from "@/lib/editais/activity-kind";
-import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
+import type { EditalEvaluationRubricCatalog } from "@/lib/editais/evaluation-rubric-catalog";
 
 export type PhaseInput = {
+  /** Chave estável no rascunho de criação (vincula critérios antes do tema existir no banco). */
+  clientKey?: string;
   title: string;
   description: string;
 };
@@ -40,5 +42,5 @@ export type CreateEditalInput = {
   submissionValidUntil: string;
   defaultCorrectionQuota: number;
   cargos: CargoInput[];
-  evaluationRubric?: EditalEvaluationRubric | null;
+  evaluationRubricCatalog?: EditalEvaluationRubricCatalog | null;
 };

@@ -1,13 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createEdital } from "@/app/actions/editais";
-import { EvaluationRubricEditor } from "@/components/editais/evaluation-rubric-editor";
-import { emptyEvaluationRubric } from "@/lib/editais/evaluation-rubric";
-import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
+import { EvaluationRubricCatalogEditor } from "@/components/editais/evaluation-rubric-catalog-editor";
 import { CargoActivityPhasesFields } from "@/components/editais/cargo-activity-phases-fields";
 import { CorrectionQuotaSelect } from "@/components/editais/correction-quota-select";
+import {
+  buildCreatePhaseLinkOptions,
+  withPhaseClientKey,
+} from "@/lib/editais/create-edital-phase-keys";
+import {
+  emptyRubricCatalog,
+  type EditalEvaluationRubricCatalog,
+} from "@/lib/editais/evaluation-rubric-catalog";
 import type { CargoInput, PhaseInput } from "@/lib/editais/types";
 
 type AttachmentDraft = {
@@ -16,10 +22,7 @@ type AttachmentDraft = {
   description: string;
 };
 
-const emptyPhase = (): PhaseInput => ({
-  title: "",
-  description: "",
-});
+const emptyPhase = (): PhaseInput => withPhaseClientKey({ title: "", description: "" });
 
 const emptyCargo = (): CargoInput => ({
   name: "",
@@ -28,6 +31,14 @@ const emptyCargo = (): CargoInput => ({
   phasesDissertativa: [emptyPhase()],
   phasesEstudoCaso: [],
 });
+
+function ensureCargoPhaseKeys(cargo: CargoInput): CargoInput {
+  return {
+    ...cargo,
+    phasesDissertativa: cargo.phasesDissertativa.map(withPhaseClientKey),
+    phasesEstudoCaso: cargo.phasesEstudoCaso.map(withPhaseClientKey),
+  };
+}
 
 export function CreateEditalForm() {
   const router = useRouter();
@@ -39,14 +50,46 @@ export function CreateEditalForm() {
   const [draftTitle, setDraftTitle] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
   const [draftFile, setDraftFile] = useState<File | null>(null);
-  const [evaluationRubric, setEvaluationRubric] = useState<EditalEvaluationRubric>(
-    emptyEvaluationRubric(),
-  );
+  const [evaluationRubricCatalog, setEvaluationRubricCatalog] =
+    useState<EditalEvaluationRubricCatalog>(emptyRubricCatalog(100));
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  const phaseLinkOptions = useMemo(() => buildCreatePhaseLinkOptions(cargos), [cargos]);
+  const phaseLinkIds = useMemo(
+    () => phaseLinkOptions.map((phase) => phase.id).join("\n"),
+    [phaseLinkOptions],
+  );
+
+  useEffect(() => {
+    const validIds = new Set(phaseLinkOptions.map((phase) => phase.id));
+    setEvaluationRubricCatalog((current) => {
+      const rubrics = current.rubrics.map((entry) => ({
+        ...entry,
+        linkedPhaseIds: entry.linkedPhaseIds.filter((id) => validIds.has(id)),
+      }));
+      const unchanged = rubrics.every(
+        (entry, index) =>
+          entry.linkedPhaseIds.length === current.rubrics[index]!.linkedPhaseIds.length &&
+          entry.linkedPhaseIds.every(
+            (id, i) => id === current.rubrics[index]!.linkedPhaseIds[i],
+          ),
+      );
+      return unchanged ? current : { ...current, rubrics };
+    });
+  }, [phaseLinkIds, phaseLinkOptions]);
+
+  function setCargosNormalized(next: CargoInput[] | ((current: CargoInput[]) => CargoInput[])) {
+    setCargos((current) => {
+      const resolved = typeof next === "function" ? next(current) : next;
+      return resolved.map(ensureCargoPhaseKeys);
+    });
+  }
+
   function updateCargo(index: number, cargo: CargoInput) {
-    setCargos((current) => current.map((item, i) => (i === index ? cargo : item)));
+    setCargosNormalized((current) =>
+      current.map((item, i) => (i === index ? cargo : item)),
+    );
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,7 +104,7 @@ export function CreateEditalForm() {
         submissionValidUntil,
         defaultCorrectionQuota,
         cargos,
-        evaluationRubric,
+        evaluationRubricCatalog,
       });
       if (!result.ok || !result.editalId) {
         setError(result.ok ? "Edital criado, mas o ID não foi retornado." : result.message);
@@ -166,7 +209,9 @@ export function CreateEditalForm() {
               <button
                 type="button"
                 className="text-action-danger text-sm"
-                onClick={() => setCargos((current) => current.filter((_, i) => i !== cargoIndex))}
+                onClick={() =>
+                  setCargosNormalized((current) => current.filter((_, i) => i !== cargoIndex))
+                }
               >
                 Remover cargo
               </button>
@@ -234,7 +279,10 @@ export function CreateEditalForm() {
               activityKind="dissertativa"
               phases={cargo.phasesDissertativa}
               onChange={(phases) =>
-                updateCargo(cargoIndex, { ...cargo, phasesDissertativa: phases })
+                updateCargo(cargoIndex, {
+                  ...cargo,
+                  phasesDissertativa: phases.map(withPhaseClientKey),
+                })
               }
             />
           ) : null}
@@ -243,7 +291,10 @@ export function CreateEditalForm() {
               activityKind="estudo_caso"
               phases={cargo.phasesEstudoCaso}
               onChange={(phases) =>
-                updateCargo(cargoIndex, { ...cargo, phasesEstudoCaso: phases })
+                updateCargo(cargoIndex, {
+                  ...cargo,
+                  phasesEstudoCaso: phases.map(withPhaseClientKey),
+                })
               }
             />
           ) : null}
@@ -253,21 +304,28 @@ export function CreateEditalForm() {
       <button
         type="button"
         className="btn-secondary w-fit"
-        onClick={() => setCargos((current) => [...current, emptyCargo()])}
+        onClick={() => setCargosNormalized((current) => [...current, emptyCargo()])}
       >
         Adicionar cargo
       </button>
 
       <section className="panel-card flex flex-col gap-4">
         <div>
-          <h3 className="panel-title">Notas e quesitos (opcional)</h3>
+          <h3 className="panel-title">Métodos de correção (opcional)</h3>
           <p className="mt-1 text-sm text-muted">
-            Escolha a escala da nota final (0 a 10, 0 a 100 ou 0 a 1000). Se configurar quesitos, o
-            corretor preenche cada critério e a nota final é calculada pela fórmula. Você pode ajustar
-            depois na página do edital.
+            Cada bloco é um método (quesitos, escala e fórmula). Use{" "}
+            <strong className="text-foreground">+ Adicionar método de correção</strong> quando temas
+            usarem critérios diferentes (ex.: dissertativa CAC/OT/DLP e outro método para carta).
+            Em cada bloco, abra <strong className="text-foreground">Vincular ao tema</strong> e
+            escolha quais temas usam aquele método — cada tema só pode ter um vínculo.
           </p>
         </div>
-        <EvaluationRubricEditor value={evaluationRubric} onChange={setEvaluationRubric} />
+        <EvaluationRubricCatalogEditor
+          value={evaluationRubricCatalog}
+          onChange={setEvaluationRubricCatalog}
+          phases={phaseLinkOptions}
+          defaultGradeScaleMax={100}
+        />
       </section>
 
       <section className="panel-card flex flex-col gap-4">

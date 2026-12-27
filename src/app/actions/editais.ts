@@ -2,15 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
-  catalogFromSingleRubric,
+  collectCreatePhaseClientKeys,
+  normalizeCreateCargos,
+} from "@/lib/editais/create-edital-phase-keys";
+import {
+  buildPhaseRubricIdMap,
+  catalogHasConfiguredQuesitos,
+  catalogPrimaryGradeScaleMax,
+  remapCatalogDraftPhaseLinks,
   serializeRubricCatalog,
+  validateRubricCatalogForPublish,
+  type EditalEvaluationRubricCatalog,
 } from "@/lib/editais/evaluation-rubric-catalog";
-import {
-  validateEvaluationRubric,
-  type EditalEvaluationRubric,
-} from "@/lib/editais/evaluation-rubric";
 import { phasesForCreateCargo, validateCreateCargo } from "@/lib/editais/cargo-phases";
 import { normalizeKiwifyMappingQuota } from "@/lib/editais/enrollment-quota";
 import { parseSubmissionValidUntilInput } from "@/lib/editais/edital-submission-validity";
@@ -20,24 +24,15 @@ import { sanitizePhaseDescriptionHtmlServer } from "@/lib/rich-text/sanitize-pha
 import type { CreateEditalInput, PhaseInput } from "@/lib/editais/types";
 import { createClient } from "@/lib/supabase/server";
 
-function normalizeRubricCodes(rubric: EditalEvaluationRubric): EditalEvaluationRubric {
-  return {
-    ...rubric,
-    quesitos: rubric.quesitos.map((q) => ({
-      ...q,
-      code: q.code.trim().toUpperCase(),
-    })),
-  };
-}
-
-function prepareEvaluationRubric(
-  rubric: EditalEvaluationRubric | null | undefined,
-): { ok: true; value: EditalEvaluationRubric | null } | { ok: false; message: string } {
-  if (!rubric || !rubric.quesitos.length) {
+function prepareEvaluationRubricCatalog(
+  catalog: EditalEvaluationRubricCatalog | null | undefined,
+  phaseClientKeys: string[],
+): { ok: true; value: EditalEvaluationRubricCatalog | null } | { ok: false; message: string } {
+  if (!catalog || !catalogHasConfiguredQuesitos(catalog)) {
     return { ok: true, value: null };
   }
-  const normalized = normalizeRubricCodes(rubric);
-  const check = validateEvaluationRubric(normalized);
+  const normalized = serializeRubricCatalog(catalog);
+  const check = validateRubricCatalogForPublish(normalized, phaseClientKeys);
   if (!check.ok) return check;
   return { ok: true, value: normalized };
 }
@@ -62,20 +57,28 @@ async function insertPhasesForCargo(
   cargoId: string,
   activityKind: ActivityKind,
   phases: PhaseInput[],
+  draftKeyToPhaseId: Map<string, string>,
 ) {
   for (const [phaseIndex, phase] of phases.entries()) {
-    const { error: phaseError } = await supabase.from("edital_phases").insert({
-      cargo_id: cargoId,
-      activity_kind: activityKind,
-      phase_number: phaseIndex + 1,
-      title: phase.title.trim(),
-      description: sanitizePhaseDescriptionHtmlServer(phase.description.trim()),
-      deadline_at: null,
-      updated_at: new Date().toISOString(),
-    });
+    const { data: phaseRow, error: phaseError } = await supabase
+      .from("edital_phases")
+      .insert({
+        cargo_id: cargoId,
+        activity_kind: activityKind,
+        phase_number: phaseIndex + 1,
+        title: phase.title.trim(),
+        description: sanitizePhaseDescriptionHtmlServer(phase.description.trim()),
+        deadline_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
 
-    if (phaseError) {
+    if (phaseError || !phaseRow) {
       return { ok: false as const, message: "Não foi possível salvar os temas." };
+    }
+    if (phase.clientKey) {
+      draftKeyToPhaseId.set(phase.clientKey, phaseRow.id);
     }
   }
   return { ok: true as const };
@@ -93,27 +96,26 @@ export async function createEdital(input: CreateEditalInput) {
       return { ok: false, message: "Informe o título do edital." };
     }
 
-    const cargoCheck = validateCreateCargos(input.cargos);
+    const cargos = normalizeCreateCargos(input.cargos);
+
+    const cargoCheck = validateCreateCargos(cargos);
     if (!cargoCheck.ok) {
       return { ok: false, message: cargoCheck.message };
     }
 
-    const gradeScaleMax = parseGradeScaleMax(input.evaluationRubric?.finalGradeMax);
+    const phaseClientKeys = collectCreatePhaseClientKeys(cargos);
 
-    const rubricResult = prepareEvaluationRubric(input.evaluationRubric);
+    const rubricResult = prepareEvaluationRubricCatalog(
+      input.evaluationRubricCatalog ?? null,
+      phaseClientKeys,
+    );
     if (!rubricResult.ok) {
       return { ok: false, message: rubricResult.message };
     }
 
-    const evaluationRubric =
-      rubricResult.value != null
-        ? serializeRubricCatalog(
-            catalogFromSingleRubric({
-              ...rubricResult.value,
-              finalGradeMax: gradeScaleMax,
-            }),
-          )
-        : null;
+    const gradeScaleMax = rubricResult.value
+      ? catalogPrimaryGradeScaleMax(rubricResult.value)
+      : 1000;
 
     const validUntilCheck = parseSubmissionValidUntilInput(input.submissionValidUntil);
     if (!validUntilCheck.ok) {
@@ -130,7 +132,7 @@ export async function createEdital(input: CreateEditalInput) {
         submission_period_days: DEFAULT_SUBMISSION_PERIOD_DAYS,
         submission_valid_until: validUntilCheck.value,
         default_correction_quota: defaultCorrectionQuota,
-        evaluation_rubric: evaluationRubric,
+        evaluation_rubric: null,
         grade_scale_max: gradeScaleMax,
         updated_at: new Date().toISOString(),
       })
@@ -142,7 +144,9 @@ export async function createEdital(input: CreateEditalInput) {
       return { ok: false, message: "Não foi possível criar o edital." };
     }
 
-    for (const [cargoIndex, cargo] of input.cargos.entries()) {
+    const draftKeyToPhaseId = new Map<string, string>();
+
+    for (const [cargoIndex, cargo] of cargos.entries()) {
       const cargoName = cargo.name.trim().toUpperCase();
 
       const { data: cargoRow, error: cargoError } = await supabase
@@ -168,9 +172,46 @@ export async function createEdital(input: CreateEditalInput) {
           cargoRow.id,
           block.activityKind,
           block.phases,
+          draftKeyToPhaseId,
         );
         if (!phaseResult.ok) {
           return { ok: false, message: phaseResult.message };
+        }
+      }
+    }
+
+    if (rubricResult.value) {
+      const remapped = remapCatalogDraftPhaseLinks(rubricResult.value, draftKeyToPhaseId);
+      const evaluationRubric = serializeRubricCatalog(remapped);
+      const linkMap = buildPhaseRubricIdMap(evaluationRubric);
+
+      const { error: rubricUpdateError } = await supabase
+        .from("editais")
+        .update({
+          evaluation_rubric: evaluationRubric,
+          grade_scale_max: catalogPrimaryGradeScaleMax(evaluationRubric),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", edital.id);
+
+      if (rubricUpdateError) {
+        console.error("[createEdital] evaluation_rubric", rubricUpdateError);
+        return { ok: false, message: "Edital criado, mas não foi possível salvar os critérios." };
+      }
+
+      for (const [, phaseId] of draftKeyToPhaseId) {
+        const rubricId = linkMap.get(phaseId) ?? null;
+        const { error: linkError } = await supabase
+          .from("edital_phases")
+          .update({ evaluation_rubric_id: rubricId })
+          .eq("id", phaseId);
+
+        if (linkError) {
+          console.error("[createEdital] phase rubric link", phaseId, linkError);
+          return {
+            ok: false,
+            message: "Edital criado, mas não foi possível vincular critérios aos temas.",
+          };
         }
       }
     }

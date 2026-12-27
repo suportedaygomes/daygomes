@@ -3,6 +3,7 @@
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { ACTIVITY_KIND_LABEL } from "@/lib/editais/activity-kind";
 import { PhaseDescriptionEditor } from "@/components/editais/phase-description-editor";
+import { withPhaseClientKey } from "@/lib/editais/create-edital-phase-keys";
 import type { PhaseInput } from "@/lib/editais/types";
 
 type PhaseRow = PhaseInput & { id?: string };
@@ -13,7 +14,7 @@ type Props = {
   onChange: (phases: PhaseRow[]) => void;
 };
 
-const emptyPhase = (): PhaseRow => ({ title: "", description: "" });
+const emptyPhase = (): PhaseRow => withPhaseClientKey({ title: "", description: "" });
 
 export function CargoActivityPhasesFields({ activityKind, phases, onChange }: Props) {
   const label = ACTIVITY_KIND_LABEL[activityKind];
@@ -23,7 +24,7 @@ export function CargoActivityPhasesFields({ activityKind, phases, onChange }: Pr
       <p className="text-sm font-semibold text-purple">{label}</p>
       {phases.map((phase, phaseIndex) => (
         <div
-          key={phase.id ?? `phase-${activityKind}-${phaseIndex}`}
+          key={phase.id ?? phase.clientKey ?? `phase-${activityKind}-${phaseIndex}`}
           className="rounded-xl border border-white/8 p-3"
         >
           <div className="mb-3 flex items-center justify-between">

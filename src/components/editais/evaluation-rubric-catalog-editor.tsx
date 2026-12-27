@@ -105,7 +105,7 @@ export function EvaluationRubricCatalogEditor({
       ))}
 
       <button type="button" className="btn-secondary w-fit" onClick={addEntry}>
-        + Adicionar critérios avaliativos
+        + Adicionar método de correção
       </button>
     </div>
   );

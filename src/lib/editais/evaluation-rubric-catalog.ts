@@ -168,6 +168,28 @@ export function catalogPrimaryGradeScaleMax(
   return max > 0 ? max : 1000;
 }
 
+/** Troca chaves temporárias (criação) pelos IDs reais dos temas no banco. */
+export function remapCatalogDraftPhaseLinks(
+  catalog: EditalEvaluationRubricCatalog,
+  draftKeyToPhaseId: Map<string, string>,
+): EditalEvaluationRubricCatalog {
+  return {
+    ...catalog,
+    rubrics: catalog.rubrics.map((entry) => ({
+      ...entry,
+      linkedPhaseIds: entry.linkedPhaseIds
+        .map((id) => draftKeyToPhaseId.get(id))
+        .filter((id): id is string => Boolean(id)),
+    })),
+  };
+}
+
+export function catalogHasConfiguredQuesitos(
+  catalog: EditalEvaluationRubricCatalog,
+): boolean {
+  return catalog.rubrics.some((entry) => entry.rubric.quesitos.length > 0);
+}
+
 export function buildPhaseRubricIdMap(
   catalog: EditalEvaluationRubricCatalog,
 ): Map<string, string> {
