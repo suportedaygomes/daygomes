@@ -1,3 +1,5 @@
+import { isMemberPhaseDeadlineExpired } from "@/lib/editais/member-phase-deadline";
+
 export type MemberPhaseStatusInput = {
   deadlineAt: string;
   submissionStatus: "enviado" | "em_correcao" | "corrigido" | null;
@@ -23,7 +25,7 @@ export const MEMBER_PHASE_BUCKET_LABEL: Record<MemberPhaseBucket, string> = {
 };
 
 export function classifyMemberPhase(phase: MemberPhaseStatusInput): MemberPhaseBucket {
-  const expired = new Date(phase.deadlineAt).getTime() < Date.now();
+  const expired = isMemberPhaseDeadlineExpired(phase.deadlineAt);
 
   if (phase.submissionStatus === "enviado" || phase.submissionStatus === "em_correcao") {
     return "awaiting";

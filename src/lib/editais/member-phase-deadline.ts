@@ -1,5 +1,23 @@
 const MS_PER_DAY = 86_400_000;
 
+/**
+ * Desativa o bloqueio de envio por prazo para todos os membros.
+ * Volte para `false` quando o novo modelo de prazos estiver pronto.
+ * (Opcional: `NEXT_PUBLIC_DISABLE_MEMBER_SUBMISSION_DEADLINES=true` no ambiente.)
+ */
+export const MEMBER_SUBMISSION_DEADLINES_TEMPORARILY_DISABLED = true;
+
+export function memberSubmissionDeadlinesEnforced(): boolean {
+  if (MEMBER_SUBMISSION_DEADLINES_TEMPORARILY_DISABLED) return false;
+  if (process.env.NEXT_PUBLIC_DISABLE_MEMBER_SUBMISSION_DEADLINES === "true") {
+    return false;
+  }
+  if (process.env.DISABLE_MEMBER_SUBMISSION_DEADLINES === "true") {
+    return false;
+  }
+  return true;
+}
+
 export const DEFAULT_SUBMISSION_PERIOD_DAYS = 30;
 export const MIN_SUBMISSION_PERIOD_DAYS = 1;
 export const MAX_SUBMISSION_PERIOD_DAYS = 365;
@@ -93,5 +111,6 @@ export function resolveMemberPhaseDeadlineAt(params: {
 }
 
 export function isMemberPhaseDeadlineExpired(deadlineAt: string, nowMs = Date.now()): boolean {
+  if (!memberSubmissionDeadlinesEnforced()) return false;
   return new Date(deadlineAt).getTime() < nowMs;
 }

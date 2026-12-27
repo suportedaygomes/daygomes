@@ -1,6 +1,7 @@
 import type { ActivityKind } from "@/lib/editais/activity-kind";
 import { sendPhaseDeadlineReminderEmail } from "@/lib/email/send-phase-deadline-reminder-email";
 import {
+  memberSubmissionDeadlinesEnforced,
   normalizeSubmissionPeriodDays,
   resolveMemberPhaseDeadlineAt,
 } from "@/lib/editais/member-phase-deadline";
@@ -49,6 +50,10 @@ function unwrap<T>(value: T | T[] | null | undefined): T | null {
 }
 
 export async function runPhaseDeadlineReminders(): Promise<RunPhaseDeadlineRemindersResult> {
+  if (!memberSubmissionDeadlinesEnforced()) {
+    return { checked: 0, sent: 0, skipped: 0, errors: [] };
+  }
+
   const admin = createAdminClient();
   const now = Date.now();
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(

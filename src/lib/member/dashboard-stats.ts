@@ -13,6 +13,7 @@ import {
 import {
   normalizeSubmissionPeriodDays,
   resolveMemberPhaseDeadlineAt,
+  memberSubmissionDeadlinesEnforced,
 } from "@/lib/editais/member-phase-deadline";
 import {
   daysUntilDeadline,
@@ -168,7 +169,8 @@ export async function getMemberDashboardStats(
         legacyDeadlineAt: phase.deadline_at,
       });
       const deadlineMs = new Date(phaseDeadlineAt).getTime();
-      const isOpen = deadlineMs > now;
+      const isOpen =
+        !memberSubmissionDeadlinesEnforced() || deadlineMs > now;
 
       const submission = submissionByPhase.get(phase.id);
       const correction = submission

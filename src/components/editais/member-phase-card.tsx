@@ -10,6 +10,7 @@ import {
   type EditalGradeScaleMax,
   type GradeScaleDisplayHints,
 } from "@/lib/editais/grade-scale";
+import { isMemberPhaseDeadlineExpired } from "@/lib/editais/member-phase-deadline";
 import { themeLabel } from "@/lib/editais/theme-label";
 import { compressImageFileForUpload } from "@/lib/files/client-compress-image";
 import {
@@ -67,7 +68,7 @@ export function MemberPhaseCard({
   const [pending, setPending] = useState(false);
 
   const deadline = new Date(deadlineAt);
-  const expired = deadline < new Date();
+  const expired = isMemberPhaseDeadlineExpired(deadlineAt);
   const awaitingCorrection =
     submissionStatus === "enviado" || submissionStatus === "em_correcao";
   const canUpload =
