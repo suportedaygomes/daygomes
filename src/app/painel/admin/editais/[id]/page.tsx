@@ -3,7 +3,10 @@ import { EditalAttachmentsAdmin } from "@/components/editais/edital-attachments-
 import { EditEditalForm } from "@/components/editais/edit-edital-form";
 import { EditalEvaluationRubricAdmin } from "@/components/editais/edital-evaluation-rubric-admin";
 import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
-import { parseEvaluationRubric } from "@/lib/editais/evaluation-rubric";
+import type { ActivityKind } from "@/lib/editais/activity-kind";
+import { cargoDisplayName } from "@/lib/editais/activity-kind";
+import type { EditalPhaseLinkOption } from "@/lib/editais/evaluation-rubric-catalog";
+import { themeLabel } from "@/lib/editais/theme-label";
 import { formatEditalDefaultCorrectionQuota } from "@/components/editais/correction-quota-select";
 import { normalizeCorrectionQuota } from "@/lib/editais/enrollment-quota";
 import { parseSubmissionValidUntilFromDb } from "@/lib/editais/edital-submission-validity";
@@ -61,6 +64,28 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
     .eq("edital_id", id);
 
   const attachments = await listEditalAttachments(id, { includeUnpublished: true });
+
+  const phaseLinkOptions: EditalPhaseLinkOption[] = [];
+  for (const cargo of cargos ?? []) {
+    const kinds: ActivityKind[] = [];
+    if (cargo.offers_dissertativa) kinds.push("dissertativa");
+    if (cargo.offers_estudo_caso) kinds.push("estudo_caso");
+    for (const activityKind of kinds) {
+      const trackPhases = (phases ?? []).filter(
+        (phase) => phase.cargo_id === cargo.id && phase.activity_kind === activityKind,
+      );
+      for (const phase of trackPhases) {
+        phaseLinkOptions.push({
+          id: phase.id,
+          cargoName: cargo.name,
+          activityKind,
+          phaseNumber: phase.phase_number,
+          title: phase.title,
+          label: `${cargoDisplayName(cargo.name, activityKind)} · ${themeLabel(phase.phase_number)}`,
+        });
+      }
+    }
+  }
 
   let adminDraft = null;
   try {
@@ -124,8 +149,9 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
         editalId={id}
         publishedRevision={edital.updated_at}
         adminDraft={adminDraft}
-        initialRubric={parseEvaluationRubric(edital.evaluation_rubric)}
+        initialRubricJson={edital.evaluation_rubric}
         publishedGradeScaleMax={parseGradeScaleMax(edital.grade_scale_max)}
+        phases={phaseLinkOptions}
       />
 
       <section className="panel-card h-fit max-w-xl">

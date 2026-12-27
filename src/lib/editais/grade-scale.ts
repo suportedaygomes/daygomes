@@ -44,6 +44,12 @@ export function gradeScaleHintsFromEvaluationRubric(
     return {};
   }
   const row = evaluationRubric as Record<string, unknown>;
+  if (row.version === 2 && Array.isArray(row.rubrics) && row.rubrics.length > 0) {
+    const first = row.rubrics[0] as { rubric?: unknown };
+    if (first?.rubric && typeof first.rubric === "object") {
+      return gradeScaleHintsFromEvaluationRubric(first.rubric);
+    }
+  }
   const hints: GradeScaleDisplayHints = {};
 
   if (row.finalGradeMax !== undefined && row.finalGradeMax !== null) {

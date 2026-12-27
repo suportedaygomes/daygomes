@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
+  catalogFromSingleRubric,
+  serializeRubricCatalog,
+} from "@/lib/editais/evaluation-rubric-catalog";
+import {
   validateEvaluationRubric,
   type EditalEvaluationRubric,
 } from "@/lib/editais/evaluation-rubric";
@@ -103,7 +107,12 @@ export async function createEdital(input: CreateEditalInput) {
 
     const evaluationRubric =
       rubricResult.value != null
-        ? { ...rubricResult.value, finalGradeMax: gradeScaleMax }
+        ? serializeRubricCatalog(
+            catalogFromSingleRubric({
+              ...rubricResult.value,
+              finalGradeMax: gradeScaleMax,
+            }),
+          )
         : null;
 
     const validUntilCheck = parseSubmissionValidUntilInput(input.submissionValidUntil);

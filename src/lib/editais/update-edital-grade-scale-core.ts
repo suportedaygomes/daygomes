@@ -2,9 +2,9 @@ import "server-only";
 
 import { parseGradeScaleMax, type EditalGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
-  parseEvaluationRubric,
-  type EditalEvaluationRubric,
-} from "@/lib/editais/evaluation-rubric";
+  parseEditalEvaluationRubricCatalog,
+  serializeRubricCatalog,
+} from "@/lib/editais/evaluation-rubric-catalog";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -18,7 +18,7 @@ export async function updateEditalGradeScaleCore(
 
   const { data: edital, error: loadError } = await admin
     .from("editais")
-    .select("evaluation_rubric")
+    .select("evaluation_rubric, grade_scale_max")
     .eq("id", editalId)
     .maybeSingle();
 
@@ -26,19 +26,29 @@ export async function updateEditalGradeScaleCore(
     return { ok: false, message: "Edital não encontrado." };
   }
 
-  let evaluationRubric: EditalEvaluationRubric | null = parseEvaluationRubric(
+  const catalog = parseEditalEvaluationRubricCatalog(
     edital.evaluation_rubric,
+    parseGradeScaleMax(edital.grade_scale_max),
   );
 
-  if (evaluationRubric) {
-    evaluationRubric = { ...evaluationRubric, finalGradeMax: max };
+  let evaluationRubricPayload: unknown = edital.evaluation_rubric;
+
+  if (catalog) {
+    const updated = serializeRubricCatalog({
+      ...catalog,
+      rubrics: catalog.rubrics.map((entry) => ({
+        ...entry,
+        rubric: { ...entry.rubric, finalGradeMax: max },
+      })),
+    });
+    evaluationRubricPayload = updated;
   }
 
   const { error } = await admin
     .from("editais")
     .update({
       grade_scale_max: max,
-      evaluation_rubric: evaluationRubric,
+      evaluation_rubric: evaluationRubricPayload,
       updated_at: new Date().toISOString(),
     })
     .eq("id", editalId);

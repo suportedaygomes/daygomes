@@ -1,42 +1,53 @@
 import "server-only";
 
-import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
-  validateEvaluationRubric,
-  type EditalEvaluationRubric,
-} from "@/lib/editais/evaluation-rubric";
+  buildPhaseRubricIdMap,
+  catalogPrimaryGradeScaleMax,
+  serializeRubricCatalog,
+  validateRubricCatalogForPublish,
+  type EditalEvaluationRubricCatalog,
+} from "@/lib/editais/evaluation-rubric-catalog";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-function normalizeRubricCodes(rubric: EditalEvaluationRubric): EditalEvaluationRubric {
-  return {
-    ...rubric,
-    finalGradeMax: parseGradeScaleMax(rubric.finalGradeMax),
-    quesitos: rubric.quesitos.map((q) => ({
-      ...q,
-      code: q.code.trim().toUpperCase(),
-    })),
-  };
+async function listEditalPhaseIds(admin: AdminClient, editalId: string): Promise<string[]> {
+  const { data: cargos } = await admin
+    .from("edital_cargos")
+    .select("id")
+    .eq("edital_id", editalId);
+
+  const cargoIds = (cargos ?? []).map((c) => c.id);
+  if (!cargoIds.length) return [];
+
+  const { data: phases } = await admin
+    .from("edital_phases")
+    .select("id")
+    .in("cargo_id", cargoIds);
+
+  return (phases ?? []).map((p) => p.id);
 }
 
-export async function updateEditalEvaluationRubricCore(
+export async function updateEditalEvaluationRubricCatalogCore(
   admin: AdminClient,
   editalId: string,
-  rubric: EditalEvaluationRubric,
+  catalog: EditalEvaluationRubricCatalog,
 ): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
-  const normalized = normalizeRubricCodes(rubric);
-  const check = validateEvaluationRubric(normalized);
+  const normalized = serializeRubricCatalog(catalog);
+  const phaseIds = await listEditalPhaseIds(admin, editalId);
+
+  const check = validateRubricCatalogForPublish(normalized, phaseIds);
   if (!check.ok) {
     return { ok: false, message: check.message };
   }
 
-  const gradeScaleMax = parseGradeScaleMax(normalized.finalGradeMax);
+  const gradeScaleMax = catalogPrimaryGradeScaleMax(normalized);
+  const linkMap = buildPhaseRubricIdMap(normalized);
 
   const { error } = await admin
     .from("editais")
     .update({
-      evaluation_rubric: { ...normalized, finalGradeMax: gradeScaleMax },
+      evaluation_rubric: normalized,
       grade_scale_max: gradeScaleMax,
       updated_at: new Date().toISOString(),
     })
@@ -46,5 +57,18 @@ export async function updateEditalEvaluationRubricCore(
     return { ok: false, message: "Não foi possível salvar os quesitos." };
   }
 
-  return { ok: true, message: "Quesitos avaliativos salvos." };
+  for (const phaseId of phaseIds) {
+    const rubricId = linkMap.get(phaseId) ?? null;
+    const { error: phaseError } = await admin
+      .from("edital_phases")
+      .update({ evaluation_rubric_id: rubricId })
+      .eq("id", phaseId);
+
+    if (phaseError) {
+      console.error("[updateEditalEvaluationRubricCatalog] phase", phaseId, phaseError);
+      return { ok: false, message: "Não foi possível vincular os critérios aos temas." };
+    }
+  }
+
+  return { ok: true, message: "Critérios avaliativos publicados." };
 }

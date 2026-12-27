@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminApiClientOrError } from "@/lib/admin/create-admin-api-client";
 import { verifyAdminApi } from "@/lib/admin/verify-admin-api";
-import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
+import type { EditalEvaluationRubricCatalog } from "@/lib/editais/evaluation-rubric-catalog";
 import { clearEditalAdminDraftSection } from "@/lib/editais/edital-admin-draft-server";
-import { updateEditalEvaluationRubricCore } from "@/lib/editais/update-evaluation-rubric-core";
+import { updateEditalEvaluationRubricCatalogCore } from "@/lib/editais/update-evaluation-rubric-core";
 
 type RouteContext = { params: Promise<{ editalId: string }> };
 
@@ -14,12 +14,12 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const { editalId } = await context.params;
     const body = (await request.json().catch(() => null)) as {
-      rubric?: EditalEvaluationRubric;
+      catalog?: EditalEvaluationRubricCatalog;
     } | null;
 
-    if (!body?.rubric) {
+    if (!body?.catalog?.rubrics) {
       return NextResponse.json(
-        { ok: false, message: "Informe os quesitos avaliativos." },
+        { ok: false, message: "Informe os critérios avaliativos." },
         { status: 400 },
       );
     }
@@ -27,10 +27,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const adminResult = createAdminApiClientOrError();
     if (adminResult.error) return adminResult.error;
 
-    const result = await updateEditalEvaluationRubricCore(
+    const result = await updateEditalEvaluationRubricCatalogCore(
       adminResult.admin,
       editalId,
-      body.rubric,
+      body.catalog,
     );
 
     if (!result.ok) {

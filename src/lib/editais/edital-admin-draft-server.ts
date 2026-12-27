@@ -32,8 +32,8 @@ export async function upsertEditalAdminDraft(
   const structure =
     patch.structure !== undefined ? patch.structure : (existing?.structure ?? null);
   const evaluationRubric =
-    patch.evaluationRubric !== undefined
-      ? patch.evaluationRubric
+    patch.evaluationRubricCatalog !== undefined
+      ? patch.evaluationRubricCatalog
       : (existing?.evaluation_rubric ?? null);
 
   if (!structure && !evaluationRubric) {

@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { EvaluationRubricEditor } from "@/components/editais/evaluation-rubric-editor";
+import { EvaluationRubricCatalogEditor } from "@/components/editais/evaluation-rubric-catalog-editor";
 import { EditalDraftStatusBanner } from "@/components/editais/edital-draft-status-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -10,58 +10,60 @@ import {
   useEditalAdminDraftSync,
 } from "@/hooks/use-edital-admin-draft-sync";
 import type { EditalAdminDraftView } from "@/lib/editais/edital-admin-draft";
-import { rubricsEqual } from "@/lib/editais/edital-admin-draft";
+import { rubricCatalogsEqual } from "@/lib/editais/edital-admin-draft";
 import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
 import { gradeScaleRangeLabel, parseGradeScaleMax } from "@/lib/editais/grade-scale";
-import type { EditalEvaluationRubric } from "@/lib/editais/evaluation-rubric";
-import { emptyEvaluationRubric } from "@/lib/editais/evaluation-rubric";
+import {
+  emptyRubricCatalog,
+  parseEditalEvaluationRubricCatalog,
+  type EditalEvaluationRubricCatalog,
+  type EditalPhaseLinkOption,
+} from "@/lib/editais/evaluation-rubric-catalog";
 
 type Props = {
   editalId: string;
   publishedRevision: string;
   adminDraft: EditalAdminDraftView | null;
-  initialRubric: EditalEvaluationRubric | null;
+  initialRubricJson: unknown;
   publishedGradeScaleMax: EditalGradeScaleMax;
+  phases: EditalPhaseLinkOption[];
 };
 
 export function EditalEvaluationRubricAdmin({
   editalId,
   publishedRevision,
   adminDraft,
-  initialRubric,
+  initialRubricJson,
   publishedGradeScaleMax,
+  phases,
 }: Props) {
   const router = useRouter();
   const published = useMemo(() => {
-    const base = initialRubric ?? emptyEvaluationRubric(publishedGradeScaleMax);
-    return {
-      ...base,
-      finalGradeMax: parseGradeScaleMax(
-        initialRubric?.finalGradeMax ?? publishedGradeScaleMax,
-      ),
-    };
-  }, [initialRubric, publishedGradeScaleMax]);
+    return (
+      parseEditalEvaluationRubricCatalog(initialRubricJson, publishedGradeScaleMax) ??
+      emptyRubricCatalog(publishedGradeScaleMax)
+    );
+  }, [initialRubricJson, publishedGradeScaleMax]);
 
   const hydratedRef = useRef(false);
-  const [rubric, setRubric] = useState<EditalEvaluationRubric>(published);
+  const [catalog, setCatalog] = useState<EditalEvaluationRubricCatalog>(published);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(
-    adminDraft?.evaluationRubric ? adminDraft.updatedAt : null,
+    adminDraft?.evaluationRubricCatalog ? adminDraft.updatedAt : null,
   );
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
-  const [scalePending, setScalePending] = useState(false);
 
-  const hasUnpublishedChanges = !rubricsEqual(published, rubric);
-  const hasScaleChanges = rubric.finalGradeMax !== published.finalGradeMax;
+  const publishedScale = catalogPrimaryScale(published);
+  const hasUnpublishedChanges = !rubricCatalogsEqual(published, catalog);
   const draftRevisionMismatch =
-    Boolean(adminDraft?.evaluationRubric) &&
+    Boolean(adminDraft?.evaluationRubricCatalog) &&
     adminDraft?.publishedRevision !== publishedRevision;
 
   const draftPatch = useMemo(
-    () => ({ evaluationRubric: hasUnpublishedChanges ? rubric : null }),
-    [hasUnpublishedChanges, rubric],
+    () => ({ evaluationRubricCatalog: hasUnpublishedChanges ? catalog : null }),
+    [hasUnpublishedChanges, catalog],
   );
 
   useEditalAdminDraftSync({
@@ -75,15 +77,15 @@ export function EditalEvaluationRubricAdmin({
     if (hydratedRef.current) return;
     hydratedRef.current = true;
 
-    const draftRubric = adminDraft?.evaluationRubric;
-    if (draftRubric && !rubricsEqual(published, draftRubric)) {
-      setRubric(draftRubric);
+    const draft = adminDraft?.evaluationRubricCatalog;
+    if (draft && !rubricCatalogsEqual(published, draft)) {
+      setCatalog(draft);
       setDraftSavedAt(adminDraft?.updatedAt ?? null);
     }
-  }, [adminDraft?.evaluationRubric, adminDraft?.updatedAt, published]);
+  }, [adminDraft?.evaluationRubricCatalog, adminDraft?.updatedAt, published]);
 
   const resetToPublished = useCallback(() => {
-    setRubric(published);
+    setCatalog(published);
     setDraftSavedAt(null);
     setError("");
     setMessage("");
@@ -93,34 +95,7 @@ export function EditalEvaluationRubricAdmin({
   function confirmDiscardDraft() {
     setDiscardConfirmOpen(false);
     resetToPublished();
-    setMessage("Rascunho dos quesitos descartado.");
-  }
-
-  async function saveGradeScale() {
-    setError("");
-    setMessage("");
-    setScalePending(true);
-    try {
-      const response = await fetch(`/api/admin/editais/${editalId}/grade-scale`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gradeScaleMax: rubric.finalGradeMax }),
-      });
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        message?: string;
-      } | null;
-      if (!response.ok || !result?.ok) {
-        setError(result?.message ?? "Não foi possível salvar a escala.");
-        return;
-      }
-      setMessage(result.message ?? "Escala da nota atualizada.");
-      router.refresh();
-    } catch {
-      setError("Não foi possível salvar a escala. Tente novamente.");
-    } finally {
-      setScalePending(false);
-    }
+    setMessage("Rascunho dos critérios descartado.");
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -133,7 +108,7 @@ export function EditalEvaluationRubricAdmin({
       const response = await fetch(`/api/admin/editais/${editalId}/evaluation-rubric`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rubric }),
+        body: JSON.stringify({ catalog }),
       });
 
       const result = (await response.json().catch(() => null)) as {
@@ -141,14 +116,17 @@ export function EditalEvaluationRubricAdmin({
         message?: string;
       } | null;
       if (!response.ok || !result?.ok) {
-        setError(result?.message ?? "Não foi possível salvar os quesitos.");
+        setError(result?.message ?? "Não foi possível salvar os critérios.");
         return;
       }
       setDraftSavedAt(null);
-      setMessage(result.message ?? "Quesitos publicados. Membros e corretores já usam esta versão.");
+      setMessage(
+        result.message ??
+          "Critérios publicados. Cada tema usa o bloco vinculado na correção.",
+      );
       router.refresh();
     } catch {
-      setError("Não foi possível salvar os quesitos. Tente novamente em instantes.");
+      setError("Não foi possível salvar os critérios. Tente novamente em instantes.");
     } finally {
       setPending(false);
     }
@@ -157,14 +135,12 @@ export function EditalEvaluationRubricAdmin({
   return (
     <section className="panel-card flex flex-col gap-4">
       <div>
-        <h2 className="panel-title">Quesitos avaliativos</h2>
+        <h2 className="panel-title">Critérios avaliativos</h2>
         <p className="mt-1 text-sm text-muted">
-          Escala publicada:{" "}
-          <strong className="text-foreground">
-            {gradeScaleRangeLabel(published.finalGradeMax)}
-          </strong>
-          . Com quesitos, o corretor preenche cada critério e a nota final segue essa escala. O
-          rascunho sincroniza no servidor até você publicar.
+          Adicione um ou mais blocos de critérios e vincule cada tema em{" "}
+          <strong className="text-foreground">Vincular ao tema</strong>. O corretor usa o bloco do
+          tema na correção. Escala publicada de referência:{" "}
+          <strong className="text-foreground">{gradeScaleRangeLabel(publishedScale)}</strong>.
         </p>
       </div>
 
@@ -175,31 +151,26 @@ export function EditalEvaluationRubricAdmin({
         />
       ) : (
         <p role="status" className="text-sm text-muted">
-          Quesitos publicados — sem alterações pendentes.
+          Critérios publicados — sem alterações pendentes.
         </p>
       )}
 
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <EvaluationRubricEditor value={rubric} onChange={setRubric} />
+        <EvaluationRubricCatalogEditor
+          value={catalog}
+          onChange={setCatalog}
+          phases={phases}
+          defaultGradeScaleMax={publishedGradeScaleMax}
+        />
         {error ? <p className="alert-error">{error}</p> : null}
         {message ? <p className="alert-success">{message}</p> : null}
         <div className="flex flex-wrap items-center gap-3">
-          {hasScaleChanges ? (
-            <button
-              type="button"
-              disabled={scalePending || pending}
-              className="btn-primary w-fit"
-              onClick={() => void saveGradeScale()}
-            >
-              {scalePending ? "Salvando escala..." : "Salvar escala da nota"}
-            </button>
-          ) : null}
           <button
             type="submit"
             disabled={pending || !hasUnpublishedChanges}
             className="btn-primary w-fit"
           >
-            {pending ? "Publicando..." : "Salvar e publicar quesitos"}
+            {pending ? "Publicando..." : "Salvar e publicar critérios"}
           </button>
           <button
             type="button"
@@ -214,7 +185,7 @@ export function EditalEvaluationRubricAdmin({
 
       <ConfirmDialog
         open={discardConfirmOpen}
-        title="Descartar rascunho dos quesitos?"
+        title="Descartar rascunho dos critérios?"
         description="Voltar à versão publicada? As alterações não salvas serão perdidas."
         confirmLabel="Descartar rascunho"
         danger
@@ -223,4 +194,12 @@ export function EditalEvaluationRubricAdmin({
       />
     </section>
   );
+}
+
+function catalogPrimaryScale(catalog: EditalEvaluationRubricCatalog): EditalGradeScaleMax {
+  let max = 0;
+  for (const entry of catalog.rubrics) {
+    max = Math.max(max, parseGradeScaleMax(entry.rubric.finalGradeMax));
+  }
+  return max > 0 ? max : 1000;
 }
