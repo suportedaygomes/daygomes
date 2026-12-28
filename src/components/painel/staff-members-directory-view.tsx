@@ -131,78 +131,97 @@ export function StaffMembersDirectoryView({ members }: StaffMembersDirectoryView
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/10">
-        <table className="w-full min-w-[62rem] text-left text-sm">
-          <thead className="bg-white/[0.04] text-muted">
+      <div className="rounded-2xl border border-white/10">
+        <table className="w-full table-fixed text-left text-sm">
+          <thead className="bg-white/[0.04] text-xs text-muted sm:text-sm">
             <tr>
-              <th className="px-3 py-3 font-medium">Membro</th>
-              <th className="hidden px-3 py-3 font-medium md:table-cell">E-mail</th>
-              <th className="hidden px-3 py-3 font-medium lg:table-cell">CPF</th>
-              <th className="hidden px-3 py-3 font-medium xl:table-cell">Telefone</th>
-              <th className="hidden px-3 py-3 font-medium sm:table-cell">Entrada</th>
-              <th className="px-3 py-3 font-medium text-center">Editais</th>
-              <th className="px-3 py-3 font-medium text-center">Correções usadas</th>
-              <th className="px-3 py-3 font-medium text-center">Correções disponíveis</th>
-              <th className="px-3 py-3 font-medium" />
+              <th className="w-[min(42%,1fr)] px-2 py-2.5 font-medium sm:px-3 sm:py-3">
+                Membro
+              </th>
+              <th className="hidden w-[4.75rem] px-1 py-2.5 font-medium tabular-nums sm:table-cell sm:px-2 sm:py-3">
+                Entrada
+              </th>
+              <th
+                className="w-[2.75rem] px-1 py-2.5 text-center font-medium sm:w-[3.25rem] sm:px-2 sm:py-3"
+                title="Editais vinculados"
+              >
+                Ed.
+              </th>
+              <th
+                className="w-[3.25rem] px-1 py-2.5 text-center font-medium sm:w-[4rem] sm:px-2 sm:py-3"
+                title="Correções usadas"
+              >
+                <span className="sm:hidden">Us.</span>
+                <span className="hidden sm:inline">Usadas</span>
+              </th>
+              <th
+                className="w-[4.5rem] px-1 py-2.5 text-center font-medium sm:w-[5.5rem] sm:px-2 sm:py-3"
+                title="Correções disponíveis / cota total"
+              >
+                <span className="sm:hidden">Disp.</span>
+                <span className="hidden sm:inline">Dispon.</span>
+              </th>
+              <th className="w-[2.75rem] px-1 py-2.5 font-medium sm:w-[3.25rem] sm:px-2 sm:py-3" />
             </tr>
           </thead>
           <tbody>
             {filtered.map((member) => (
               <tr key={member.id} className="border-t border-white/8">
-                <td className="px-3 py-3">
-                  <div className="flex items-center gap-3">
+                <td className="px-2 py-2.5 sm:px-3 sm:py-3">
+                  <div className="flex items-center gap-2 sm:gap-3">
                     {member.avatarUrl ? (
                       <Image
                         src={member.avatarUrl}
                         alt=""
-                        width={40}
-                        height={40}
-                        className="size-10 shrink-0 rounded-full object-cover"
+                        width={36}
+                        height={36}
+                        className="size-9 shrink-0 rounded-full object-cover sm:size-10"
                       />
                     ) : (
                       <span
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-purple/25 text-sm font-semibold text-purple"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-purple/25 text-sm font-semibold text-purple sm:size-10"
                         aria-hidden
                       >
                         {(member.full_name?.trim() || member.email || "?").charAt(0).toUpperCase()}
                       </span>
                     )}
                     <div className="min-w-0">
-                      <p className="font-medium truncate">
+                      <p className="truncate font-medium leading-snug">
                         {member.full_name?.trim() || "Sem nome"}
                       </p>
-                      <p className="text-xs text-muted truncate md:hidden">
+                      <p className="truncate text-[11px] text-muted sm:text-xs">
                         {member.email?.trim() || "—"}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted/90 sm:hidden">
+                        {member.cpf ? formatCpf(member.cpf) : formatWhatsApp(member.whatsapp)}
                       </p>
                     </div>
                   </div>
                 </td>
-                <td className="hidden px-3 py-3 text-muted md:table-cell">
-                  {member.email?.trim() || "—"}
-                </td>
-                <td className="hidden px-3 py-3 text-muted lg:table-cell">
-                  {member.cpf ? formatCpf(member.cpf) : "—"}
-                </td>
-                <td className="hidden px-3 py-3 text-muted xl:table-cell">
-                  {formatWhatsApp(member.whatsapp)}
-                </td>
-                <td className="hidden px-3 py-3 text-muted sm:table-cell tabular-nums">
+                <td className="hidden px-1 py-2.5 text-xs text-muted tabular-nums sm:table-cell sm:px-2 sm:py-3 sm:text-sm">
                   {formatJoinedAt(member.joinedAt)}
                 </td>
-                <td className="px-3 py-3 text-center tabular-nums">{member.editalCount}</td>
-                <td className="px-3 py-3 text-center tabular-nums">{member.correctionsUsed}</td>
-                <td className="px-3 py-3 text-center">
-                  <span className="tabular-nums">
-                    {member.correctionsRemaining} / {member.correctionsQuota}
+                <td className="px-1 py-2.5 text-center tabular-nums sm:px-2 sm:py-3">
+                  {member.editalCount}
+                </td>
+                <td className="px-1 py-2.5 text-center tabular-nums sm:px-2 sm:py-3">
+                  {member.correctionsUsed}
+                </td>
+                <td className="px-1 py-2.5 text-center sm:px-2 sm:py-3">
+                  <span className="block text-xs tabular-nums leading-tight sm:text-sm">
+                    {member.correctionsRemaining}
+                    <span className="text-muted"> / {member.correctionsQuota}</span>
                   </span>
                   {member.correctionsQuota === 0 && member.editalCount > 0 ? (
-                    <p className="mt-0.5 text-xs text-muted">só conteúdo</p>
+                    <span className="mt-0.5 block text-[10px] leading-tight text-muted">
+                      conteúdo
+                    </span>
                   ) : null}
                 </td>
-                <td className="px-3 py-3 text-right">
+                <td className="px-1 py-2.5 text-right sm:px-2 sm:py-3">
                   <Link
                     href={`/painel/membros/${member.id}`}
-                    className="text-sm font-medium text-purple hover:underline"
+                    className="text-xs font-medium text-purple hover:underline sm:text-sm"
                   >
                     Ver
                   </Link>
@@ -222,10 +241,10 @@ export function StaffMembersDirectoryView({ members }: StaffMembersDirectoryView
 
       {members.length > 0 ? (
         <p className="text-xs text-muted">
-          <strong>Entrada:</strong> data de criação da conta na plataforma.{" "}
-          <strong>Correções:</strong> formato <em>disponíveis / cota total</em> (soma de todas as
-          mentorias). <strong>0 / 0</strong> = mentoria só conteúdo, sem envio para correção.{" "}
-          <strong>0 / N</strong> = já usou todas as correções do plano da mentoria.
+          <strong>Entrada:</strong> data de criação da conta (a partir de telas médias). CPF e telefone
+          aparecem na ficha ao clicar em Ver. <strong>Ed.</strong> = editais; <strong>Usadas</strong>{" "}
+          e <strong>Disp.</strong> = correções (disponíveis / cota total, soma de todas as mentorias).{" "}
+          <strong>0 / 0</strong> = só conteúdo; <strong>0 / N</strong> = cota esgotada.
         </p>
       ) : null}
     </div>
