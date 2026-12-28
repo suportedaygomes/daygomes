@@ -37,18 +37,29 @@ export function gradeScaleFinalLabel(max: EditalGradeScaleMax): string {
   return `Nota final (${gradeScaleRangeLabel(max)})`;
 }
 
+function isRubricCatalogShape(value: Record<string, unknown>): boolean {
+  return value.version === 2 && Array.isArray(value.rubrics);
+}
+
 export function gradeScaleHintsFromEvaluationRubric(
   evaluationRubric: unknown,
+  depth = 0,
 ): GradeScaleDisplayHints {
-  if (!evaluationRubric || typeof evaluationRubric !== "object") {
+  if (!evaluationRubric || typeof evaluationRubric !== "object" || depth > 4) {
     return {};
   }
   const row = evaluationRubric as Record<string, unknown>;
-  if (row.version === 2 && Array.isArray(row.rubrics) && row.rubrics.length > 0) {
-    const first = row.rubrics[0] as { rubric?: unknown };
-    if (first?.rubric && typeof first.rubric === "object") {
-      return gradeScaleHintsFromEvaluationRubric(first.rubric);
+  const rubrics = row.rubrics;
+  if (isRubricCatalogShape(row) && Array.isArray(rubrics) && rubrics.length > 0) {
+    for (const item of rubrics) {
+      if (!item || typeof item !== "object") continue;
+      const entry = item as { rubric?: unknown };
+      if (!entry.rubric || typeof entry.rubric !== "object") continue;
+      const inner = entry.rubric as Record<string, unknown>;
+      if (isRubricCatalogShape(inner)) continue;
+      return gradeScaleHintsFromEvaluationRubric(inner, depth + 1);
     }
+    return {};
   }
   const hints: GradeScaleDisplayHints = {};
 

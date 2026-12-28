@@ -15,7 +15,7 @@ import {
   parseSubmissionValidUntilFromDb,
   resolveMemberSubmissionDeadlineAt,
 } from "@/lib/editais/edital-submission-validity";
-import { MEMBER_PANEL_ENROLLMENT_VISIBLE } from "@/lib/editais/member-enrollment-visibility";
+import { fetchMemberPanelEnrollmentsAdmin } from "@/lib/editais/fetch-member-panel-enrollments";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import {
   daysUntilDeadline,
@@ -85,13 +85,28 @@ export async function getMemberDashboardStats(
   const admin = createAdminClient();
   const now = Date.now();
 
-  const { data: enrollments } = await admin
-    .from("member_edital_enrollments")
-    .select(
-      "id, edital_id, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
-    )
-    .eq("member_id", memberId)
-    .eq("hidden_from_member", MEMBER_PANEL_ENROLLMENT_VISIBLE.hidden_from_member);
+  const enrollmentRows = await fetchMemberPanelEnrollmentsAdmin(admin, memberId);
+  const enrollments = enrollmentRows as Array<{
+    id: string;
+    edital_id: string;
+    created_at: string;
+    editais:
+      | {
+          title: string;
+          submission_period_days: number | null;
+          submission_valid_until: string | null;
+          grade_scale_max: number | null;
+          evaluation_rubric: unknown;
+        }
+      | {
+          title: string;
+          submission_period_days: number | null;
+          submission_valid_until: string | null;
+          grade_scale_max: number | null;
+          evaluation_rubric: unknown;
+        }[]
+      | null;
+  }>;
 
   const enrollmentSummaries: MemberEnrollmentSummary[] = [];
   const notifications: MemberNotification[] = [];

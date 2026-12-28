@@ -1,4 +1,4 @@
-const CACHE = "day-gomes-v5";
+const CACHE = "day-gomes-v6";
 const PRECACHE = [
   "/offline.html",
   "/logoday.png",
@@ -35,7 +35,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(() => caches.match("/offline.html")),
+    );
     return;
   }
 

@@ -46,7 +46,11 @@ export async function POST(request: Request) {
     .eq("member_id", user.id)
     .maybeSingle();
 
-  if (!enrollment || enrollment.hidden_from_member) {
+  if (!enrollment) {
+    return NextResponse.json({ error: "Inscrição inválida." }, { status: 403 });
+  }
+
+  if (enrollment.hidden_from_member === true) {
     return NextResponse.json({ error: "Inscrição inválida." }, { status: 403 });
   }
 

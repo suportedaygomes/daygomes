@@ -23,7 +23,7 @@ import {
   resolveMemberSubmissionDeadlineAt,
   type MemberSubmissionDeadlineContext,
 } from "@/lib/editais/edital-submission-validity";
-import { MEMBER_PANEL_ENROLLMENT_VISIBLE } from "@/lib/editais/member-enrollment-visibility";
+import { fetchMemberPanelEnrollments } from "@/lib/editais/fetch-member-panel-enrollments";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -35,15 +35,51 @@ export default async function MembroEditaisPage() {
   if (!user || !profile) redirect("/login");
   if (profile.role !== "membro") redirect("/painel");
 
+  try {
+    return await renderMembroEditaisPage(user.id);
+  } catch (error) {
+    console.error("[painel/editais]", error);
+    return (
+      <PainelPage>
+        <h1 className="text-3xl font-semibold tracking-tight">Meus editais</h1>
+        <p className="mt-4 text-muted">
+          Não foi possível carregar suas mentorias agora. Volte ao início do painel e tente de novo
+          em instantes.
+        </p>
+        <a href="/painel" className="btn-primary mt-6 inline-flex w-fit">
+          Voltar ao painel
+        </a>
+      </PainelPage>
+    );
+  }
+}
+
+async function renderMembroEditaisPage(memberId: string) {
   const supabase = await createClient();
   const admin = createAdminClient();
-  const { data: enrollments } = await supabase
-    .from("member_edital_enrollments")
-    .select(
-      "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
-    )
-    .eq("member_id", user.id)
-    .eq("hidden_from_member", MEMBER_PANEL_ENROLLMENT_VISIBLE.hidden_from_member);
+  const enrollmentRows = await fetchMemberPanelEnrollments(supabase, memberId);
+  const enrollments = enrollmentRows as Array<{
+    id: string;
+    edital_id: string;
+    correction_quota: number;
+    created_at: string;
+    editais:
+      | {
+          title: string;
+          submission_period_days: number | null;
+          submission_valid_until: string | null;
+          grade_scale_max: number | null;
+          evaluation_rubric: unknown;
+        }
+      | {
+          title: string;
+          submission_period_days: number | null;
+          submission_valid_until: string | null;
+          grade_scale_max: number | null;
+          evaluation_rubric: unknown;
+        }[]
+      | null;
+  }>;
 
   const editalIds = [...new Set((enrollments ?? []).map((row) => row.edital_id))];
   const attachmentsByEdital = await listEditalAttachmentsByEditalIds(editalIds);

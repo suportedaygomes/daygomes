@@ -6,7 +6,6 @@ import {
   type EditalAttachmentRow,
   type EditalAttachmentView,
 } from "@/lib/editais/attachments-shared";
-import { MEMBER_PANEL_ENROLLMENT_VISIBLE } from "@/lib/editais/member-enrollment-visibility";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -82,15 +81,30 @@ export async function userCanAccessEditalAttachments(
   }
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const primary = await supabase
+    .from("member_edital_enrollments")
+    .select("id, hidden_from_member")
+    .eq("member_id", userId)
+    .eq("edital_id", editalId)
+    .eq("hidden_from_member", false)
+    .maybeSingle();
+
+  if (!primary.error && primary.data) {
+    return true;
+  }
+
+  if (primary.error && !/hidden_from_member|does not exist|PGRST204/i.test(primary.error.message)) {
+    return false;
+  }
+
+  const fallback = await supabase
     .from("member_edital_enrollments")
     .select("id")
     .eq("member_id", userId)
     .eq("edital_id", editalId)
-    .eq("hidden_from_member", MEMBER_PANEL_ENROLLMENT_VISIBLE.hidden_from_member)
     .maybeSingle();
 
-  return Boolean(data);
+  return Boolean(fallback.data);
 }
 
 export async function resolveEditalIdForSubmission(submissionId: string): Promise<string | null> {
