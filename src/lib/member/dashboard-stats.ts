@@ -15,6 +15,7 @@ import {
   parseSubmissionValidUntilFromDb,
   resolveMemberSubmissionDeadlineAt,
 } from "@/lib/editais/edital-submission-validity";
+import { MEMBER_PANEL_ENROLLMENT_VISIBLE } from "@/lib/editais/member-enrollment-visibility";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import {
   daysUntilDeadline,
@@ -89,7 +90,8 @@ export async function getMemberDashboardStats(
     .select(
       "id, edital_id, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
     )
-    .eq("member_id", memberId);
+    .eq("member_id", memberId)
+    .eq("hidden_from_member", MEMBER_PANEL_ENROLLMENT_VISIBLE.hidden_from_member);
 
   const enrollmentSummaries: MemberEnrollmentSummary[] = [];
   const notifications: MemberNotification[] = [];

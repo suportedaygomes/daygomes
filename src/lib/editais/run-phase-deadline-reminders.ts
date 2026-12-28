@@ -103,6 +103,16 @@ export async function runPhaseDeadlineReminders(): Promise<RunPhaseDeadlineRemin
   }
 
   const rows = (accessRows ?? []) as unknown as AccessRow[];
+  const enrollmentIdsForVisibility = [...new Set(rows.map((row) => row.enrollment_id))];
+  const hiddenEnrollmentIds = new Set<string>();
+  if (enrollmentIdsForVisibility.length) {
+    const { data: hiddenRows } = await admin
+      .from("member_edital_enrollments")
+      .select("id")
+      .in("id", enrollmentIdsForVisibility)
+      .eq("hidden_from_member", true);
+    for (const item of hiddenRows ?? []) hiddenEnrollmentIds.add(item.id);
+  }
   const errors: string[] = [];
   let sent = 0;
   let skipped = 0;
@@ -160,6 +170,10 @@ export async function runPhaseDeadlineReminders(): Promise<RunPhaseDeadlineRemin
     const enrollment = unwrap(row.member_edital_enrollments);
     const phase = unwrap(row.edital_phases);
     if (!enrollment || !phase) {
+      skipped += 1;
+      continue;
+    }
+    if (hiddenEnrollmentIds.has(row.enrollment_id)) {
       skipped += 1;
       continue;
     }

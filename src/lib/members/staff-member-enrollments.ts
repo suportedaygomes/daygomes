@@ -13,6 +13,7 @@ export type StaffMemberEnrollmentSummary = {
   correctionsRemaining: number;
   enrolledAt: string;
   planLabel: string;
+  hiddenFromMember: boolean;
 };
 
 function describePlan(quota: number): string {
@@ -35,7 +36,7 @@ export async function listStaffMemberEnrollments(
 
   const { data: enrollments } = await admin
     .from("member_edital_enrollments")
-    .select("id, edital_id, correction_quota, created_at, editais(title)")
+    .select("id, edital_id, correction_quota, created_at, hidden_from_member, editais(title)")
     .eq("member_id", memberId)
     .order("created_at", { ascending: false });
 
@@ -83,6 +84,7 @@ export async function listStaffMemberEnrollments(
       correctionsRemaining: remaining,
       enrolledAt: row.created_at,
       planLabel: describePlan(quota),
+      hiddenFromMember: Boolean(row.hidden_from_member),
     };
   });
 }

@@ -1,10 +1,14 @@
 import { AdminEnrollmentCorrectionQuotaEditor } from "@/components/painel/admin-enrollment-correction-quota-editor";
+import { AdminTransferMemberEnrollment } from "@/components/painel/admin-transfer-member-enrollment";
 import type { StaffMemberEnrollmentSummary } from "@/lib/members/staff-member-enrollments";
+
+type EditalOption = { id: string; title: string };
 
 type Props = {
   memberId: string;
   enrollments: StaffMemberEnrollmentSummary[];
   allowAdminQuotaEdit?: boolean;
+  editaisForTransfer?: EditalOption[];
 };
 
 function formatEnrolledAt(iso: string) {
@@ -19,6 +23,7 @@ export function StaffMemberEnrollmentsPanel({
   memberId,
   enrollments,
   allowAdminQuotaEdit = false,
+  editaisForTransfer = [],
 }: Props) {
   return (
     <section className="panel-card">
@@ -35,7 +40,12 @@ export function StaffMemberEnrollmentsPanel({
             className="rounded-xl border border-white/10 bg-field/40 px-4 py-3 text-sm"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="font-semibold text-foreground">{row.editalTitle}</p>
+              <p className="font-semibold text-foreground">
+                {row.editalTitle}
+                {row.hiddenFromMember ? (
+                  <span className="ml-2 text-xs font-normal text-muted">(encerrada na área do aluno)</span>
+                ) : null}
+              </p>
               <p className="text-xs text-muted">Inscrição em {formatEnrolledAt(row.enrolledAt)}</p>
             </div>
             <p className="mt-2 text-muted">{row.planLabel}</p>
@@ -55,14 +65,24 @@ export function StaffMemberEnrollmentsPanel({
                 </dd>
               </div>
             </dl>
-            {allowAdminQuotaEdit ? (
-              <AdminEnrollmentCorrectionQuotaEditor
-                enrollmentId={row.enrollmentId}
-                memberId={memberId}
-                correctionQuota={row.correctionQuota}
-                correctionsUsed={row.correctionsUsed}
-                correctionsRemaining={row.correctionsRemaining}
-              />
+            {allowAdminQuotaEdit && !row.hiddenFromMember ? (
+              <>
+                <AdminEnrollmentCorrectionQuotaEditor
+                  enrollmentId={row.enrollmentId}
+                  memberId={memberId}
+                  correctionQuota={row.correctionQuota}
+                  correctionsUsed={row.correctionsUsed}
+                  correctionsRemaining={row.correctionsRemaining}
+                />
+                <AdminTransferMemberEnrollment
+                  memberId={memberId}
+                  enrollmentId={row.enrollmentId}
+                  currentEditalId={row.editalId}
+                  currentEditalTitle={row.editalTitle}
+                  correctionsUsed={row.correctionsUsed}
+                  editais={editaisForTransfer}
+                />
+              </>
             ) : null}
           </li>
         ))}

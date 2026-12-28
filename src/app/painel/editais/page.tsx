@@ -23,6 +23,7 @@ import {
   resolveMemberSubmissionDeadlineAt,
   type MemberSubmissionDeadlineContext,
 } from "@/lib/editais/edital-submission-validity";
+import { MEMBER_PANEL_ENROLLMENT_VISIBLE } from "@/lib/editais/member-enrollment-visibility";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -41,7 +42,8 @@ export default async function MembroEditaisPage() {
     .select(
       "id, edital_id, correction_quota, created_at, editais(title, submission_period_days, submission_valid_until, grade_scale_max, evaluation_rubric)",
     )
-    .eq("member_id", user.id);
+    .eq("member_id", user.id)
+    .eq("hidden_from_member", MEMBER_PANEL_ENROLLMENT_VISIBLE.hidden_from_member);
 
   const editalIds = [...new Set((enrollments ?? []).map((row) => row.edital_id))];
   const attachmentsByEdital = await listEditalAttachmentsByEditalIds(editalIds);

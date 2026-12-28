@@ -39,12 +39,14 @@ export async function POST(request: Request) {
 
   const { data: enrollment } = await supabase
     .from("member_edital_enrollments")
-    .select("id, member_id, edital_id, correction_quota, created_at, editais(submission_period_days, submission_valid_until)")
+    .select(
+      "id, member_id, edital_id, correction_quota, created_at, hidden_from_member, editais(submission_period_days, submission_valid_until)",
+    )
     .eq("id", enrollmentId)
     .eq("member_id", user.id)
     .maybeSingle();
 
-  if (!enrollment) {
+  if (!enrollment || enrollment.hidden_from_member) {
     return NextResponse.json({ error: "Inscrição inválida." }, { status: 403 });
   }
 

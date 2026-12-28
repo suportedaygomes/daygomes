@@ -97,6 +97,15 @@ export async function loadMissedDeadlineRows(): Promise<MissedDeadlineRow[]> {
 
   const rows = (accessRows ?? []) as unknown as AccessRow[];
   const enrollmentIds = [...new Set(rows.map((row) => row.enrollment_id))];
+  const hiddenEnrollmentIds = new Set<string>();
+  if (enrollmentIds.length) {
+    const { data: hiddenRows } = await admin
+      .from("member_edital_enrollments")
+      .select("id")
+      .in("id", enrollmentIds)
+      .eq("hidden_from_member", true);
+    for (const item of hiddenRows ?? []) hiddenEnrollmentIds.add(item.id);
+  }
 
   const { data: submissions } = enrollmentIds.length
     ? await admin
@@ -129,6 +138,7 @@ export async function loadMissedDeadlineRows(): Promise<MissedDeadlineRow[]> {
     const phase = unwrap(row.edital_phases);
     if (!enrollment || !phase) continue;
     if (!activeMemberById.has(enrollment.member_id)) continue;
+    if (hiddenEnrollmentIds.has(row.enrollment_id)) continue;
 
     const cargo = unwrap(phase.edital_cargos);
     const edital = unwrap(cargo?.editais);

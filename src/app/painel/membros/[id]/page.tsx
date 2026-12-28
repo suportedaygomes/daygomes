@@ -11,6 +11,7 @@ import {
   isStaffRole,
 } from "@/lib/members/staff-member-profile";
 import { listStaffMemberEnrollments } from "@/lib/members/staff-member-enrollments";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { themeLabel } from "@/lib/editais/theme-label";
 
@@ -31,6 +32,19 @@ export default async function StaffMembroDetailPage({
   }
 
   const enrollments = await listStaffMemberEnrollments(id);
+
+  let editaisForTransfer: { id: string; title: string }[] = [];
+  if (profile.role === "admin") {
+    const admin = createAdminClient();
+    const { data: editais } = await admin
+      .from("editais")
+      .select("id, title")
+      .order("title");
+    editaisForTransfer = (editais ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+    }));
+  }
 
   const supabase = await createClient();
   const { data: submissions } = await supabase
@@ -87,6 +101,7 @@ export default async function StaffMembroDetailPage({
         memberId={member.id}
         enrollments={enrollments}
         allowAdminQuotaEdit={profile.role === "admin"}
+        editaisForTransfer={editaisForTransfer}
       />
 
       <section className="panel-card">
