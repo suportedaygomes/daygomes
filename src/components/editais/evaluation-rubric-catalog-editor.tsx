@@ -5,6 +5,7 @@ import { EvaluationRubricEditor } from "@/components/editais/evaluation-rubric-e
 import { RubricPhaseLinker } from "@/components/editais/rubric-phase-linker";
 import type { EditalGradeScaleMax } from "@/lib/editais/grade-scale";
 import {
+  emptyRubricCatalog,
   emptyRubricCatalogEntry,
   type EditalEvaluationRubricCatalog,
   type EditalPhaseLinkOption,
@@ -23,40 +24,43 @@ export function EvaluationRubricCatalogEditor({
   phases,
   defaultGradeScaleMax,
 }: Props) {
+  const catalog =
+    value?.rubrics?.length ? value : emptyRubricCatalog(defaultGradeScaleMax);
+
   const phasesTakenByEntry = useMemo(() => {
     const map = new Map<number, Set<string>>();
-    value.rubrics.forEach((entry, index) => {
+    catalog.rubrics.forEach((entry, index) => {
       const taken = new Set<string>();
-      value.rubrics.forEach((other, otherIndex) => {
+      catalog.rubrics.forEach((other, otherIndex) => {
         if (otherIndex === index) return;
         for (const id of other.linkedPhaseIds) taken.add(id);
       });
       map.set(index, taken);
     });
     return map;
-  }, [value.rubrics]);
+  }, [catalog.rubrics]);
 
-  function updateEntry(index: number, patch: Partial<(typeof value.rubrics)[number]>) {
-    const rubrics = value.rubrics.map((entry, i) =>
+  function updateEntry(index: number, patch: Partial<(typeof catalog.rubrics)[number]>) {
+    const rubrics = catalog.rubrics.map((entry, i) =>
       i === index ? { ...entry, ...patch } : entry,
     );
-    onChange({ ...value, rubrics });
+    onChange({ ...catalog, rubrics });
   }
 
   function removeEntry(index: number) {
-    if (value.rubrics.length <= 1) return;
+    if (catalog.rubrics.length <= 1) return;
     onChange({
-      ...value,
-      rubrics: value.rubrics.filter((_, i) => i !== index),
+      ...catalog,
+      rubrics: catalog.rubrics.filter((_, i) => i !== index),
     });
   }
 
   function addEntry() {
-    const n = value.rubrics.length + 1;
+    const n = catalog.rubrics.length + 1;
     onChange({
-      ...value,
+      ...catalog,
       rubrics: [
-        ...value.rubrics,
+        ...catalog.rubrics,
         emptyRubricCatalogEntry(defaultGradeScaleMax, `Critérios avaliativos ${n}`),
       ],
     });
@@ -64,7 +68,7 @@ export function EvaluationRubricCatalogEditor({
 
   return (
     <div className="flex flex-col gap-6">
-      {value.rubrics.map((entry, index) => (
+      {catalog.rubrics.map((entry, index) => (
         <div
           key={entry.id}
           className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-black/20 p-4"
@@ -79,7 +83,7 @@ export function EvaluationRubricCatalogEditor({
                 maxLength={120}
               />
             </label>
-            {value.rubrics.length > 1 ? (
+            {catalog.rubrics.length > 1 ? (
               <button
                 type="button"
                 className="text-action-danger text-sm font-medium"

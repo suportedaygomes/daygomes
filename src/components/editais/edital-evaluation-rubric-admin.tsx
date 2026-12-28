@@ -78,7 +78,7 @@ export function EditalEvaluationRubricAdmin({
     hydratedRef.current = true;
 
     const draft = adminDraft?.evaluationRubricCatalog;
-    if (draft && !rubricCatalogsEqual(published, draft)) {
+    if (draft?.rubrics?.length && !rubricCatalogsEqual(published, draft)) {
       setCatalog(draft);
       setDraftSavedAt(adminDraft?.updatedAt ?? null);
     }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseGradeScaleMax } from "@/lib/editais/grade-scale";
 import type { EditalAdminDraftPatch, EditalAdminDraftRow } from "@/lib/editais/edital-admin-draft";
 import { mapEditalAdminDraft } from "@/lib/editais/edital-admin-draft";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -7,14 +8,20 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 export async function loadEditalAdminDraft(admin: AdminClient, editalId: string) {
-  const { data } = await admin
-    .from("edital_admin_drafts")
-    .select("edital_id, published_revision, structure, evaluation_rubric, updated_at, updated_by")
-    .eq("edital_id", editalId)
-    .maybeSingle();
+  const [{ data }, { data: edital }] = await Promise.all([
+    admin
+      .from("edital_admin_drafts")
+      .select("edital_id, published_revision, structure, evaluation_rubric, updated_at, updated_by")
+      .eq("edital_id", editalId)
+      .maybeSingle(),
+    admin.from("editais").select("grade_scale_max").eq("id", editalId).maybeSingle(),
+  ]);
 
   if (!data) return null;
-  return mapEditalAdminDraft(data as EditalAdminDraftRow);
+  return mapEditalAdminDraft(
+    data as EditalAdminDraftRow,
+    parseGradeScaleMax(edital?.grade_scale_max),
+  );
 }
 
 export async function upsertEditalAdminDraft(
