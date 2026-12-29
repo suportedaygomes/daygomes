@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "src/app/api/admin/editais/[editalId]/route.ts": {
+      "maxDuration": 60
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/phase-deadline-reminders",

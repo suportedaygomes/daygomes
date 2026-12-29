@@ -9,7 +9,9 @@ import type { EditalPhaseLinkOption } from "@/lib/editais/evaluation-rubric-cata
 import { themeLabel } from "@/lib/editais/theme-label";
 import { formatEditalDefaultCorrectionQuota } from "@/components/editais/correction-quota-select";
 import { normalizeCorrectionQuota } from "@/lib/editais/enrollment-quota";
+import { formatSubmissionValidUntilForInput } from "@/lib/editais/edital-submission-validity";
 import { parseSubmissionValidUntilFromDb } from "@/lib/editais/edital-submission-validity";
+import { hasEditalEditDraftChanges } from "@/lib/editais/edital-edit-draft";
 import { EditalEnrollmentsList } from "@/components/editais/edital-enrollments-list";
 import { EnrollMemberForm } from "@/components/editais/enroll-member-form";
 import { loadEditalAdminDraft } from "@/lib/editais/edital-admin-draft-server";
@@ -94,6 +96,47 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
     adminDraft = null;
   }
 
+  const initialCargos = (cargos ?? []).map((cargo) => ({
+    id: cargo.id,
+    name: cargo.name,
+    offersDissertativa: cargo.offers_dissertativa,
+    offersEstudoCaso: cargo.offers_estudo_caso,
+    phases: (phases ?? [])
+      .filter((phase) => phase.cargo_id === cargo.id)
+      .map((phase) => ({
+        id: phase.id,
+        activityKind:
+          phase.activity_kind === "estudo_caso" ? ("estudo_caso" as const) : ("dissertativa" as const),
+        title: phase.title,
+        description: phase.description,
+      })),
+  }));
+
+  const publishedStructure = {
+    title: edital.title,
+    submissionValidUntil: formatSubmissionValidUntilForInput(
+      parseSubmissionValidUntilFromDb(edital.submission_valid_until),
+    ),
+    defaultCorrectionQuota: normalizeCorrectionQuota(edital.default_correction_quota),
+    cargos: initialCargos.map((cargo) => ({
+      id: cargo.id,
+      name: cargo.name,
+      offersDissertativa: cargo.offersDissertativa,
+      offersEstudoCaso: cargo.offersEstudoCaso,
+      phases: cargo.phases.map((phase) => ({
+        id: phase.id,
+        activityKind: phase.activityKind,
+        title: phase.title,
+        description: phase.description,
+      })),
+    })),
+  };
+
+  const structureDraftPending = Boolean(
+    adminDraft?.structure &&
+      hasEditalEditDraftChanges(publishedStructure, adminDraft.structure),
+  );
+
   return (
     <PainelPage gap="lg">
       <div>
@@ -128,21 +171,7 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
         initialDefaultCorrectionQuota={normalizeCorrectionQuota(
           edital.default_correction_quota,
         )}
-        initialCargos={(cargos ?? []).map((cargo) => ({
-          id: cargo.id,
-          name: cargo.name,
-          offersDissertativa: cargo.offers_dissertativa,
-          offersEstudoCaso: cargo.offers_estudo_caso,
-          phases: (phases ?? [])
-            .filter((phase) => phase.cargo_id === cargo.id)
-            .map((phase) => ({
-              id: phase.id,
-              activityKind:
-                phase.activity_kind === "estudo_caso" ? "estudo_caso" : "dissertativa",
-              title: phase.title,
-              description: phase.description,
-            })),
-        }))}
+        initialCargos={initialCargos}
       />
 
       <EditalEvaluationRubricAdmin
@@ -152,6 +181,7 @@ export default async function EditalDetailPage({ params }: PageProps<"/painel/ad
         initialRubricJson={edital.evaluation_rubric}
         publishedGradeScaleMax={parseGradeScaleMax(edital.grade_scale_max)}
         phases={phaseLinkOptions}
+        structureDraftPending={structureDraftPending}
       />
 
       <section className="panel-card h-fit max-w-xl">

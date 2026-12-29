@@ -17,7 +17,16 @@ function validateEditCargos(cargos: CargoEditInput[]) {
   if (!cargos.length) {
     return { ok: false as const, message: "Adicione pelo menos um cargo." };
   }
+  const names = new Set<string>();
   for (const cargo of cargos) {
+    const cargoName = cargo.name.trim().toUpperCase();
+    if (names.has(cargoName)) {
+      return {
+        ok: false as const,
+        message: `Há mais de um cargo com o nome “${cargoName}”. Cada cargo precisa de um nome único no edital.`,
+      };
+    }
+    names.add(cargoName);
     const check = validateEditCargo(cargo);
     if (!check.ok) return check;
   }
@@ -42,6 +51,34 @@ function mapDbErrorMessage(context: string, error: { code?: string; message?: st
 
 function safeSanitizeDescription(raw: string) {
   return sanitizePhaseDescriptionHtmlServer(raw);
+}
+
+async function phaseIdsWithSubmissions(
+  admin: AdminClient,
+  phaseIds: string[],
+): Promise<Set<string>> {
+  if (!phaseIds.length) return new Set();
+
+  const blocked = new Set<string>();
+  const chunkSize = 200;
+  for (let offset = 0; offset < phaseIds.length; offset += chunkSize) {
+    const chunk = phaseIds.slice(offset, offset + chunkSize);
+    const { data, error } = await admin
+      .from("phase_submissions")
+      .select("phase_id")
+      .in("phase_id", chunk);
+
+    if (error) {
+      console.error("[updateEdital] submissions check", error.message);
+      continue;
+    }
+
+    for (const row of data ?? []) {
+      if (row.phase_id) blocked.add(row.phase_id);
+    }
+  }
+
+  return blocked;
 }
 
 export async function updateEditalCore(
@@ -98,41 +135,43 @@ export async function updateEditalCore(
     input.cargos.map((cargo) => cargo.id).filter((id): id is string => Boolean(id)),
   );
 
+  const cargoIdsToRemove = (existingCargos ?? [])
+    .map((row) => row.id)
+    .filter((id) => !keptCargoIds.has(id));
+
+  if (cargoIdsToRemove.length) {
+    const { data: phasesToRemove } = await admin
+      .from("edital_phases")
+      .select("id, cargo_id")
+      .in("cargo_id", cargoIdsToRemove);
+
+    const phaseIdsRemoving = (phasesToRemove ?? []).map((p) => p.id);
+    const blockedPhaseIds = await phaseIdsWithSubmissions(admin, phaseIdsRemoving);
+
+    if (blockedPhaseIds.size > 0) {
+      return {
+        ok: false,
+        message: "Não é possível remover um cargo que já recebeu envios.",
+      };
+    }
+  }
+
   for (const row of existingCargos ?? []) {
     if (keptCargoIds.has(row.id)) continue;
-
-    const { data: cargoPhases } = await admin
-      .from("edital_phases")
-      .select("id")
-      .eq("cargo_id", row.id);
-
-    for (const phase of cargoPhases ?? []) {
-      const { count: submissionCount } = await admin
-        .from("phase_submissions")
-        .select("*", { count: "exact", head: true })
-        .eq("phase_id", phase.id);
-
-      if (submissionCount && submissionCount > 0) {
-        return {
-          ok: false,
-          message: "Não é possível remover um cargo que já recebeu envios.",
-        };
-      }
-    }
 
     const { error: deleteCargoError } = await admin.from("edital_cargos").delete().eq("id", row.id);
 
     if (deleteCargoError) {
-      return { ok: false, message: "Não foi possível remover o cargo." };
+      return { ok: false, message: mapDbErrorMessage("remover cargo", deleteCargoError) };
     }
   }
 
   for (const [cargoIndex, cargo] of input.cargos.entries()) {
     const cargoName = cargo.name.trim().toUpperCase();
-    let cargoId = cargo.id;
+    let cargoId = cargo.id?.trim() || undefined;
 
     if (cargoId) {
-      const { error: cargoUpdateError } = await admin
+      const { data: updatedCargo, error: cargoUpdateError } = await admin
         .from("edital_cargos")
         .update({
           name: cargoName,
@@ -141,12 +180,19 @@ export async function updateEditalCore(
           sort_order: cargoIndex,
         })
         .eq("id", cargoId)
-        .eq("edital_id", input.editalId);
+        .eq("edital_id", input.editalId)
+        .select("id")
+        .maybeSingle();
 
       if (cargoUpdateError) {
-        return { ok: false, message: "Não foi possível atualizar os cargos." };
+        return { ok: false, message: mapDbErrorMessage("cargo", cargoUpdateError) };
       }
-    } else {
+      if (!updatedCargo) {
+        cargoId = undefined;
+      }
+    }
+
+    if (!cargoId) {
       const { data: cargoRow, error: cargoInsertError } = await admin
         .from("edital_cargos")
         .insert({
@@ -160,42 +206,48 @@ export async function updateEditalCore(
         .single();
 
       if (cargoInsertError || !cargoRow) {
-        return { ok: false, message: "Não foi possível adicionar o cargo." };
+        const message = cargoInsertError
+          ? mapDbErrorMessage("novo cargo", cargoInsertError)
+          : "Não foi possível adicionar o cargo (nenhum registro retornado).";
+        return { ok: false, message };
       }
       cargoId = cargoRow.id;
+    }
+
+    const resolvedCargoId = cargoId;
+    if (!resolvedCargoId) {
+      return { ok: false, message: "Não foi possível identificar o cargo ao salvar os temas." };
     }
 
     const { data: existingPhases } = await admin
       .from("edital_phases")
       .select("id")
-      .eq("cargo_id", cargoId);
+      .eq("cargo_id", resolvedCargoId);
 
     const keptPhaseIds = new Set(
       cargo.phases.map((phase) => phase.id).filter((id): id is string => Boolean(id)),
     );
 
-    for (const phaseRow of existingPhases ?? []) {
-      if (keptPhaseIds.has(phaseRow.id)) continue;
+    const phaseIdsToDelete = (existingPhases ?? [])
+      .map((phaseRow) => phaseRow.id)
+      .filter((id) => !keptPhaseIds.has(id));
 
-      const { count: submissionCount } = await admin
-        .from("phase_submissions")
-        .select("*", { count: "exact", head: true })
-        .eq("phase_id", phaseRow.id);
-
-      if (submissionCount && submissionCount > 0) {
+    if (phaseIdsToDelete.length) {
+      const blockedPhaseIds = await phaseIdsWithSubmissions(admin, phaseIdsToDelete);
+      if (blockedPhaseIds.size > 0) {
         return {
           ok: false,
           message: "Não é possível remover um tema que já recebeu envios.",
         };
       }
 
-      const { error: deletePhaseError } = await admin
+      const { error: deletePhasesError } = await admin
         .from("edital_phases")
         .delete()
-        .eq("id", phaseRow.id);
+        .in("id", phaseIdsToDelete);
 
-      if (deletePhaseError) {
-        return { ok: false, message: "Não foi possível remover o tema." };
+      if (deletePhasesError) {
+        return { ok: false, message: mapDbErrorMessage("remover temas", deletePhasesError) };
       }
     }
 
@@ -210,7 +262,7 @@ export async function updateEditalCore(
       const { data: dbKindPhases, error: listPhasesError } = await admin
         .from("edital_phases")
         .select("id")
-        .eq("cargo_id", cargoId)
+        .eq("cargo_id", resolvedCargoId)
         .eq("activity_kind", activityKind)
         .order("phase_number", { ascending: true })
         .order("id", { ascending: true });
@@ -219,25 +271,41 @@ export async function updateEditalCore(
         return { ok: false, message: mapDbErrorMessage("tema (listagem)", listPhasesError) };
       }
 
-      for (const [tempIndex, row] of (dbKindPhases ?? []).entries()) {
-        const { error: tempError } = await admin
-          .from("edital_phases")
-          .update({
-            phase_number: PHASE_NUMBER_RENUMBER_OFFSET + tempIndex + 1,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", row.id)
-          .eq("cargo_id", cargoId);
+      const tempRenumberResults = await Promise.all(
+        (dbKindPhases ?? []).map((row, tempIndex) =>
+          admin
+            .from("edital_phases")
+            .update({
+              phase_number: PHASE_NUMBER_RENUMBER_OFFSET + tempIndex + 1,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", row.id)
+            .eq("cargo_id", resolvedCargoId),
+        ),
+      );
 
+      for (const { error: tempError } of tempRenumberResults) {
         if (tempError) {
           return { ok: false, message: mapDbErrorMessage("tema (preparo)", tempError) };
         }
       }
 
+      const inserts: Array<{
+        cargo_id: string;
+        activity_kind: ActivityKind;
+        phase_number: number;
+        title: string;
+        description: string;
+        updated_at: string;
+        deadline_at: null;
+      }> = [];
+
+      const updateTasks: Promise<{ error: { message?: string; code?: string } | null }>[] = [];
+
       for (const [phaseIndex, phase] of kindPhases.entries()) {
         const phaseTitle = phase.title.trim();
         const phasePayload = {
-          cargo_id: cargoId,
+          cargo_id: resolvedCargoId,
           activity_kind: activityKind,
           phase_number: phaseIndex + 1,
           title: phaseTitle,
@@ -246,23 +314,32 @@ export async function updateEditalCore(
         };
 
         if (phase.id) {
-          const { error: phaseUpdateError } = await admin
-            .from("edital_phases")
-            .update(phasePayload)
-            .eq("id", phase.id)
-            .eq("cargo_id", cargoId);
-
-          if (phaseUpdateError) {
-            return { ok: false, message: mapDbErrorMessage("tema", phaseUpdateError) };
-          }
+          updateTasks.push(
+            Promise.resolve(
+              admin
+                .from("edital_phases")
+                .update(phasePayload)
+                .eq("id", phase.id)
+                .eq("cargo_id", resolvedCargoId),
+            ).then((result) => ({ error: result.error })),
+          );
           continue;
         }
 
-        const { error: phaseInsertError } = await admin.from("edital_phases").insert({
-          ...phasePayload,
-          deadline_at: null,
-        });
+        inserts.push({ ...phasePayload, deadline_at: null });
+      }
 
+      if (updateTasks.length) {
+        const updateResults = await Promise.all(updateTasks);
+        for (const { error: phaseUpdateError } of updateResults) {
+          if (phaseUpdateError) {
+            return { ok: false, message: mapDbErrorMessage("tema", phaseUpdateError) };
+          }
+        }
+      }
+
+      if (inserts.length) {
+        const { error: phaseInsertError } = await admin.from("edital_phases").insert(inserts);
         if (phaseInsertError) {
           return { ok: false, message: mapDbErrorMessage("tema novo", phaseInsertError) };
         }

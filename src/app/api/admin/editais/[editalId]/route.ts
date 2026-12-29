@@ -51,6 +51,16 @@ export async function PATCH(request: Request, context: RouteContext) {
   } catch (error) {
     console.error("[admin/editais] PATCH unexpected", error);
     const detail = error instanceof Error ? error.message : String(error);
+    if (/FUNCTION_INVOCATION_TIMEOUT|timed out|timeout/i.test(detail)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "O salvamento demorou demais e foi interrompido. Aguarde um minuto, atualize a página e tente publicar de novo. Se o edital for muito grande, salve com menos temas por vez.",
+        },
+        { status: 504 },
+      );
+    }
     if (/body exceeded|too large|payload/i.test(detail)) {
       return NextResponse.json(
         {

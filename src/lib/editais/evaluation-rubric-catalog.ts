@@ -146,8 +146,12 @@ export function resolveRubricForPhase(
   }
 
   if (!entry) {
-    if (catalog.rubrics.length === 1 && catalog.rubrics[0]!.linkedPhaseIds.length === 0) {
-      entry = catalog.rubrics[0]!;
+    const withQuesitos = catalog.rubrics.filter((r) => r.rubric.quesitos.length > 0);
+    if (
+      withQuesitos.length === 1 &&
+      withQuesitos[0]!.linkedPhaseIds.length === 0
+    ) {
+      entry = withQuesitos[0]!;
     }
   }
 
@@ -190,6 +194,25 @@ export function catalogHasConfiguredQuesitos(
   return catalog.rubrics.some((entry) => entry.rubric.quesitos.length > 0);
 }
 
+function rubricEntryHasContent(entry: EditalRubricCatalogEntry): boolean {
+  return entry.rubric.quesitos.length > 0 || entry.linkedPhaseIds.length > 0;
+}
+
+/** Remove blocos vazios criados por engano (ex.: “+ Adicionar método” sem quesitos). */
+export function pruneRubricCatalogForSave(
+  catalog: EditalEvaluationRubricCatalog,
+  defaultGradeScaleMax: EditalGradeScaleMax = 1000,
+): EditalEvaluationRubricCatalog {
+  const withContent = catalog.rubrics.filter(rubricEntryHasContent);
+  if (!withContent.length) {
+    return emptyRubricCatalog(defaultGradeScaleMax);
+  }
+  if (withContent.length === catalog.rubrics.length) {
+    return catalog;
+  }
+  return { ...catalog, rubrics: withContent };
+}
+
 export function buildPhaseRubricIdMap(
   catalog: EditalEvaluationRubricCatalog,
 ): Map<string, string> {
@@ -214,6 +237,7 @@ export function validateRubricCatalogForPublish(
   allPhaseIds: string[],
 ): { ok: true } | { ok: false; message: string } {
   const assigned = new Map<string, string>();
+  const validPhaseIds = new Set(allPhaseIds);
 
   for (const entry of catalog.rubrics) {
     const title = entry.title.trim() || "Sem título";
@@ -228,6 +252,7 @@ export function validateRubricCatalogForPublish(
     }
 
     for (const phaseId of entry.linkedPhaseIds) {
+      if (!validPhaseIds.has(phaseId)) continue;
       if (assigned.has(phaseId)) {
         return {
           ok: false,
@@ -248,10 +273,13 @@ export function validateRubricCatalogForPublish(
     return { ok: true };
   }
 
-  if (
-    catalog.rubrics.length === 1 &&
-    catalog.rubrics[0]!.linkedPhaseIds.length === 0
-  ) {
+  const singleRubricLegacy =
+    rubricsWithQuesitos.length === 1 && rubricsWithQuesitos[0]!.linkedPhaseIds.length === 0;
+  if (singleRubricLegacy) {
+    return { ok: true };
+  }
+
+  if (rubricsWithQuesitos.length <= 1) {
     return { ok: true };
   }
 
@@ -272,9 +300,13 @@ export function validateRubricCatalogForPublish(
 export function serializeRubricCatalog(
   catalog: EditalEvaluationRubricCatalog,
 ): EditalEvaluationRubricCatalog {
+  const pruned = pruneRubricCatalogForSave(
+    catalog,
+    catalogPrimaryGradeScaleMax(catalog),
+  );
   return {
     version: EVALUATION_RUBRIC_CATALOG_VERSION,
-    rubrics: catalog.rubrics.map((entry) => ({
+    rubrics: pruned.rubrics.map((entry) => ({
       id: entry.id,
       title: entry.title.trim(),
       linkedPhaseIds: [...entry.linkedPhaseIds],

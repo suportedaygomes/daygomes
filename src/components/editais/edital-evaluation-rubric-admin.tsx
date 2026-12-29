@@ -27,6 +27,7 @@ type Props = {
   initialRubricJson: unknown;
   publishedGradeScaleMax: EditalGradeScaleMax;
   phases: EditalPhaseLinkOption[];
+  structureDraftPending?: boolean;
 };
 
 export function EditalEvaluationRubricAdmin({
@@ -36,6 +37,7 @@ export function EditalEvaluationRubricAdmin({
   initialRubricJson,
   publishedGradeScaleMax,
   phases,
+  structureDraftPending = false,
 }: Props) {
   const router = useRouter();
   const published = useMemo(() => {
@@ -154,6 +156,15 @@ export function EditalEvaluationRubricAdmin({
           Critérios publicados — sem alterações pendentes.
         </p>
       )}
+
+      {structureDraftPending ? (
+        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          Há cargos ou temas novos ainda não publicados em{" "}
+          <strong className="font-medium text-foreground">Editar edital</strong>. Salve e publique a
+          estrutura antes de vincular esses temas aos critérios; a lista “Vincular ao tema” só mostra
+          temas já publicados.
+        </p>
+      ) : null}
 
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <EvaluationRubricCatalogEditor

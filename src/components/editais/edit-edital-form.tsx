@@ -256,8 +256,13 @@ export function EditEditalForm({
       }
 
       if (!response.ok || !result?.ok) {
-        const fallback =
-          response.status === 413
+        const timeoutHint =
+          response.status === 504 ||
+          /FUNCTION_INVOCATION_TIMEOUT|timed out/i.test(raw) ||
+          /FUNCTION_INVOCATION_TIMEOUT|timed out/i.test(result?.message ?? "");
+        const fallback = timeoutHint
+          ? "O salvamento demorou demais e foi interrompido. Aguarde um minuto, atualize a página e tente de novo."
+          : response.status === 413
             ? "O edital é grande demais para enviar de uma vez. Reduza textos longos nos temas."
             : raw && raw.length < 200 && !raw.startsWith("{")
               ? raw
