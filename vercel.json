@@ -2,6 +2,9 @@
   "functions": {
     "src/app/api/admin/editais/[editalId]/route.ts": {
       "maxDuration": 60
+    },
+    "src/app/api/submissions/upload/route.ts": {
+      "maxDuration": 60
     }
   },
   "crons": [

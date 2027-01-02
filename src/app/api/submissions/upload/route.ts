@@ -14,12 +14,18 @@ import {
 import { isMemberSubmissionDeadlineExpired } from "@/lib/editais/edital-submission-validity";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
 import { syncMemberPhaseAccessForEnrollment } from "@/lib/editais/sync-member-phase-access";
+import {
+  insertPhaseSubmission,
+  mapPhaseSubmissionPersistError,
+} from "@/lib/submissions/persist-phase-submission";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  try {
   const supabase = await createClient();
   const {
     data: { user },
@@ -27,6 +33,17 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch (adminError) {
+    console.error("[submissions:upload] admin client", adminError);
+    return NextResponse.json(
+      { error: "Envio temporariamente indisponível. Avise o suporte (credencial do servidor)." },
+      { status: 503 },
+    );
   }
 
   const form = await request.formData();
@@ -54,8 +71,6 @@ export async function POST(request: Request) {
   if (enrollment.hidden_from_member === true) {
     return NextResponse.json({ error: "Inscrição inválida." }, { status: 403 });
   }
-
-  const admin = createAdminClient();
 
   const { data: phase } = await admin
     .from("edital_phases")
@@ -103,11 +118,17 @@ export async function POST(request: Request) {
 
   const { data: existing } = await admin
     .from("phase_submissions")
-    .select("id, status, storage_path, preview_storage_path")
+    .select("id, status, storage_path, preview_storage_path, member_id")
     .eq("enrollment_id", enrollmentId)
     .eq("phase_id", phaseId)
-    .eq("member_id", user.id)
     .maybeSingle();
+
+  if (existing && existing.member_id !== user.id) {
+    return NextResponse.json(
+      { error: "Este tema já tem um envio registrado nesta inscrição. Avise o suporte." },
+      { status: 409 },
+    );
+  }
 
   if (existing) {
     const pending =
@@ -166,6 +187,13 @@ export async function POST(request: Request) {
   const prepared = await prepareSubmission(file);
   if ("error" in prepared) {
     return NextResponse.json({ error: prepared.error }, { status: 400 });
+  }
+
+  if (!prepared.originalBuffer.length) {
+    return NextResponse.json(
+      { error: "O arquivo enviado está vazio ou não pôde ser lido. Tente outra foto ou PDF." },
+      { status: 400 },
+    );
   }
 
   if (!isR2Configured()) {
@@ -276,24 +304,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, message: "Atividade reenviada com sucesso." });
   }
 
-  const { error: insertError } = await admin.from("phase_submissions").insert({
+  const insertResult = await insertPhaseSubmission(admin, supabase, {
     enrollment_id: enrollmentId,
     phase_id: phaseId,
     member_id: user.id,
     ...row,
   });
 
-  if (insertError) {
-    console.error("[submissions:upload] insert failed", insertError.code, insertError.message);
+  if (!insertResult.ok) {
     await deleteR2Object(storagePath).catch(() => undefined);
     if (previewPath) await deleteR2Object(previewPath).catch(() => undefined);
-    if (insertError.code === "23505") {
-      return NextResponse.json(
-        { error: "Você já enviou este tema. Atualize a página e confira o status." },
-        { status: 400 },
-      );
-    }
-    return NextResponse.json({ error: "Não foi possível registrar o envio." }, { status: 500 });
+    const message = mapPhaseSubmissionPersistError(insertResult.error);
+    const status =
+      insertResult.error.code === "23505"
+        ? 400
+        : insertResult.error.code === "23514"
+          ? 400
+          : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 
   void syncMemberPhaseAccessForEnrollment(admin, enrollmentId).catch((syncError) => {
@@ -301,4 +329,11 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json({ ok: true, message: "Atividade enviada com sucesso." });
+  } catch (error) {
+    console.error("[submissions:upload] unexpected", error);
+    return NextResponse.json(
+      { error: "Erro inesperado ao enviar. Tente de novo em instantes." },
+      { status: 500 },
+    );
+  }
 }
