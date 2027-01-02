@@ -13,6 +13,7 @@ import {
 } from "@/lib/editais/enrollment-quota";
 import { isMemberSubmissionDeadlineExpired } from "@/lib/editais/edital-submission-validity";
 import { normalizeSubmissionPeriodDays } from "@/lib/editais/member-phase-deadline";
+import { syncMemberPhaseAccessForEnrollment } from "@/lib/editais/sync-member-phase-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -100,11 +101,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: existing } = await supabase
+  const { data: existing } = await admin
     .from("phase_submissions")
     .select("id, status, storage_path, preview_storage_path")
     .eq("enrollment_id", enrollmentId)
     .eq("phase_id", phaseId)
+    .eq("member_id", user.id)
     .maybeSingle();
 
   if (existing) {
@@ -118,7 +120,7 @@ export async function POST(request: Request) {
     }
 
     if (existing.status === "corrigido") {
-      const { data: correction } = await supabase
+      const { data: correction } = await admin
         .from("phase_corrections")
         .select("allow_resubmit, resubmit_charges_quota")
         .eq("submission_id", existing.id)
@@ -274,7 +276,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, message: "Atividade reenviada com sucesso." });
   }
 
-  const { error: insertError } = await supabase.from("phase_submissions").insert({
+  const { error: insertError } = await admin.from("phase_submissions").insert({
     enrollment_id: enrollmentId,
     phase_id: phaseId,
     member_id: user.id,
@@ -282,10 +284,21 @@ export async function POST(request: Request) {
   });
 
   if (insertError) {
+    console.error("[submissions:upload] insert failed", insertError.code, insertError.message);
     await deleteR2Object(storagePath).catch(() => undefined);
     if (previewPath) await deleteR2Object(previewPath).catch(() => undefined);
+    if (insertError.code === "23505") {
+      return NextResponse.json(
+        { error: "Você já enviou este tema. Atualize a página e confira o status." },
+        { status: 400 },
+      );
+    }
     return NextResponse.json({ error: "Não foi possível registrar o envio." }, { status: 500 });
   }
+
+  void syncMemberPhaseAccessForEnrollment(admin, enrollmentId).catch((syncError) => {
+    console.error("[submissions:upload] phase access sync", syncError);
+  });
 
   return NextResponse.json({ ok: true, message: "Atividade enviada com sucesso." });
 }
