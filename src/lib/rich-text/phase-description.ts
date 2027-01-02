@@ -4,8 +4,6 @@ import {
   looksLikePhaseDescriptionHtml,
   phaseDescriptionPlainText,
 } from "@/lib/rich-text/phase-description-plain";
-import { stripDangerousPhaseDescriptionHtml } from "@/lib/rich-text/strip-dangerous-html";
-
 export { isPhaseDescriptionEmpty, looksLikePhaseDescriptionHtml, phaseDescriptionPlainText };
 
 const ALLOWED_TAGS = [
@@ -120,15 +118,4 @@ export function sanitizePhaseDescriptionHtml(html: string): string {
   return DOMPurify.sanitize(html, PURIFY_CONFIG);
 }
 
-export function normalizePhaseDescriptionForDisplay(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (looksLikePhaseDescriptionHtml(trimmed)) {
-    return stripDangerousPhaseDescriptionHtml(trimmed);
-  }
-  const escaped = trimmed
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-  return `<p style="white-space: pre-wrap">${escaped}</p>`;
-}
+export { normalizePhaseDescriptionForDisplay } from "@/lib/rich-text/phase-description-display";

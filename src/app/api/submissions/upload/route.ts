@@ -232,12 +232,14 @@ export async function POST(request: Request) {
     }
   }
 
+  const fileSize = Math.max(1, prepared.originalBuffer.byteLength);
+
   const row = {
     storage_path: storagePath,
     preview_storage_path: previewPath,
-    original_filename: file.name,
+    original_filename: file.name.slice(0, 500) || "atividade",
     mime_type: prepared.originalMime,
-    file_size: prepared.originalBuffer.length,
+    file_size: fileSize,
     status: "enviado" as const,
     submitted_at: new Date().toISOString(),
     assigned_corrector_id: null,

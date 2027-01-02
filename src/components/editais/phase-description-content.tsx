@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { normalizePhaseDescriptionForDisplay } from "@/lib/rich-text/phase-description";
+import { normalizePhaseDescriptionForDisplay } from "@/lib/rich-text/phase-description-display";
 
 type Props = {
   html: string;
